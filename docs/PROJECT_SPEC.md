@@ -1,15 +1,15 @@
 # Personal Offline Planner · 제품 명세
 
-**Step 03 · 오늘 할 일과 캘린더**　[검증 결과](STEP03.md) · [연결 시안](../prototype/preview/index.html) · [화면 비교](GALLERY.html) · [단계와 ID](DEVELOPMENT_PLAN.md)
+**Step 03 · 오늘 할 일과 캘린더**　[검증 결과](STEP03.md) · [연결 시안](../README.md#prototype) · [화면 비교](GALLERY.html) · [단계와 ID](DEVELOPMENT_PLAN.md)
 
 ## 제품 경계
 
 | 구분 | 내용 |
 |---|---|
-| 확정 | POP는 Utility Studio의 독립 Windows 앱이다. 개인 공부와 일상에 매일 쓰며, 로그인·외부 서버·클라우드·AI 키 없이 핵심 기능을 이용한다. 로컬 저장과 복구를 우선한다. 개인 실사용 이후 타인 배포 가능성을 검토한다. |
+| 확정 | POP는 [MIT 라이선스](../LICENSE)를 적용한 독립 Windows 앱이다. 개인 공부와 일상에 매일 쓰며, 로그인·외부 서버·클라우드·AI 키 없이 핵심 기능을 이용한다. 로컬 저장과 복구를 우선한다. 개인 실사용 이후 타인 배포 가능성을 검토한다. |
 | 채택한 화면 기준 | 오늘을 첫 화면으로 하고 탐색에서 주간과 월간을 각각 한 번에 연다. 동일한 일정과 날짜를 공유한다. 오늘의 오른쪽 영역에 집중, 할 일, 최근 메모를 둔다. 일정과 과제를 분리한다. |
 | 채택 | React + TypeScript + Vite, Python 3.12 + FastAPI + Uvicorn, SQLite, pywebview + WebView2 + WinForms, PyInstaller onedir. X는 기본 트레이 대기, 설정에서 완전 종료 선택. 사용자 기본 데이터 위치는 `%LOCALAPPDATA%\POP`이다. |
-| 검토 대기 | 무료 ZIP 배포와 지원 OS 세부 범위, 월요일 시작, 15분 배치 단위, 25분 기본 집중, 자동 백업 보관량과 코드 라이선스. |
+| 검토 대기 | 무료 ZIP 배포와 지원 OS 세부 범위, 월요일 시작, 15분 배치 단위, 25분 기본 집중, 자동 백업 보관량. |
 | 제외 | 계정·협업·클라우드 필수화, 광고·구독, 원격 분석 자동 전송. 로컬 저장만으로 암호화나 공유 PC 사용자 간 접근 차단을 보장하지 않는다. |
 
 ## 구현 상태와 설계 기준

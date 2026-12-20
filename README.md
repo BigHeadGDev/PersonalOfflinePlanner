@@ -1,54 +1,68 @@
 # Personal Offline Planner · POP
 
-Windows에서 공부와 생활 계획을 로컬에 관리하는 개인용 앱입니다. **Step 03 · 오늘 할 일과 캘린더**를 구현했습니다. 기존 메모장과 백업·복구를 유지하며 할 일, 일반·고정 일정, 메모, 월간·일간 캘린더와 일회성 알림을 사용할 수 있습니다. 주간 시간표와 실제 집중 타이머는 후속 단계입니다.
+공부와 일상 일정을 한 화면에서 관리하는 Windows용 오프라인 플래너입니다. 오늘 할 일을 적고 시간대에 배치한 뒤, 일정이나 할 일 중 편한 곳에서 완료를 표시하세요. 계정이나 인터넷 연결 없이 사용할 수 있고 데이터는 PC에 저장됩니다.
 
-[검수 실행](Review.cmd) · [Step 03 검증](docs/STEP03.md) · [Step 02 실측](docs/STEP02.md) · [제품 명세](docs/PROJECT_SPEC.md) · [개발 계획과 69개 작업](docs/DEVELOPMENT_PLAN.md) · [채택한 UI 시안](prototype/preview/index.html)
+**개발 중 · Step 03**　현재 소스에서 오늘 화면과 월간·일간 캘린더까지 사용할 수 있습니다. 공개 저장소명은 `PersonalOfflinePlanner`입니다.
 
-## Windows에서 검수하기
+![현재 일정과 다음 약속, 할 일과 마감일을 함께 보여 주는 오늘 화면](docs/images/today.png)
 
-파일 탐색기에서 루트의 **`Review.cmd`** 를 더블클릭하세요. Microsoft Edge WebView2가 설치된 Windows x64 환경에서 동작합니다. 이 작업 공간에는 검수용 실행본이 준비돼 있습니다. 서버나 npm을 따로 실행할 필요가 없습니다.
+| 차콜 테마 | 월간 캘린더 |
+| --- | --- |
+| ![차콜 테마의 오늘 화면](docs/images/charcoal.png) | ![날짜별 일정과 마감이 표시된 월간 화면](docs/images/month.png) |
 
-Step 02 검수본이 트레이에서 실행 중이면 먼저 완전 종료합니다. 첫 실행 시 기존 개발 데이터가 있으면 이전 전 백업과 검증 사본을 만들고 v3로 이전합니다. 구버전 앱으로 v3 파일을 열지 마세요. 테스트용 예시를 개인 데이터에 자동 삽입하지 않습니다.
+위 화면은 가상 데이터로 촬영했습니다. 처음 실행하면 빈 플래너가 열립니다.
 
-1. 오늘 화면에서 ‘할 일 추가’에 **NCS 20문제**를 입력하고 Enter를 누릅니다. 날짜 없음에 생긴 행 옆의 달력 아이콘으로 시각을 지정하고 저장합니다. 일정이나 할 일에서 완료 체크를 바꿔 보세요.
-2. **일정 추가**에서 ‘모의시험’을 고정 일정으로 등록합니다. **월간 캘린더**에서 날짜를 선택하고 일간에서 편집합니다. 마감일만 지정한 ‘원서 접수 마감’은 시간대를 점유하지 않습니다.
-3. 입력란 밖에서 **N / A / M**으로 할 일·일정·메모를 엽니다. 메모에 관련 항목을 연결하고 Ctrl+Enter로 저장합니다. 삭제는 영향 안내 후 휴지통에서 복구할 수 있습니다.
-4. 메모 탭의 **빠른 메모장**과 미니 창은 기존 한 건의 내용을 공유하고 0.5초 후 자동 저장합니다. 여러 건을 남길 때는 빠른 메모를 사용합니다. **백업 및 복원**에서 수동 백업을 만들고 복원할 수 있습니다.
-5. X를 누르면 기본적으로 트레이로 숨습니다. 트레이 아이콘 더블클릭 또는 `Review.cmd` 재실행으로 복귀합니다. 최소화는 작업 표시줄로 보냅니다. **설정 → 완전 종료** 또는 트레이 메뉴로 종료하고 다시 열어 확인합니다.
+## 현재 기능
 
-가상 데이터로 생성한 로컬 캡처는 [오늘](docs/step03/home.png) · [차콜](docs/step03/dark.png) · [월간](docs/step03/month.png) · [일정 입력](docs/step03/edit.png) · [좁은 창](docs/step03/narrow.png)에서 볼 수 있습니다. 새 체크아웃에서는 [검사 명령](docs/STEP03.md)으로 다시 만듭니다.
+- **오늘**　진행 중인 일정과 다음 약속, 오늘 할 일, 기한이 지난 일, D-Day와 최근 메모를 확인합니다.
+- **할 일과 일정**　마감일 없이도 할 일을 추가할 수 있습니다. 일정에 연결하면 완료 상태를 공유합니다. 고정 약속, 종일 일정, 자정을 넘는 일정과 일회성 알림을 지원합니다.
+- **캘린더**　월간 화면에서 날짜를 눌러 하루를 열고 제목이나 분류로 찾습니다.
+- **메모와 저장**　관련 항목을 연결한 메모, 미니 창과 공유하는 자동 저장 메모장, 휴지통, 수동 백업 및 복원을 제공합니다.
+- **화면 설정**　아이보리·차콜·시스템 테마, 글자 크기, 화면 밀도와 사이드바 표시를 조절합니다.
 
-### 실행 경로와 데이터 분리
+입력란 밖에서 N은 할 일, A는 일정, M은 메모를 엽니다. 제목에서 Enter 또는 본문에서 Ctrl+Enter로 저장합니다.
 
-| 구분 | 진입점 | 데이터 위치 |
-|---|---|---|
-| 권장 검수 | `Review.cmd`가 `dist\POP\POP.exe --dev` 실행. EXE가 없으면 전용 Python과 빌드된 UI 사용 | 프로젝트 루트의 `.dev\` |
-| 소스 개발 | `.\.venv\Scripts\python.exe desktop.py` | 기본 `.dev\`, 별도 `POP_DEV_HOME`으로 변경 가능 |
-| 격리 테스트 | `tests/`의 전용 실행 모듈 | `.test\` 아래 생성한 임시 폴더. 실행 파일 검사에는 절대 경로의 `POP_TEST_HOME` 사용 |
-| 사용자 기본값 | 인수 없이 패키지 EXE를 직접 실행 | `%LOCALAPPDATA%\POP` |
+**예정 기능**　Step 04에서 주간 시간표와 반복 일정, Step 05에서 집중 타이머와 기본 정량 진도를 다룹니다. 교재 관리와 상세 통계는 후속 단계입니다. [개발 계획](docs/DEVELOPMENT_PLAN.md)과 [제품 명세](docs/PROJECT_SPEC.md)에서 진행 범위를 확인할 수 있습니다.
 
-이번 검수에서는 `Review.cmd`를 사용하세요. 설정에서 현재 경로를 확인하고 열 수 있습니다. 데이터 폴더의 `pop.sqlite3`, `backups\*.popbak`, `windows.json`, `.running`, `WebView2\`, `errors.log`는 UI 파일과 별도입니다. 전체 앱을 옮길 때는 onedir의 EXE와 `_internal`을 함께 유지하세요. 백업에는 할 일, 일정, 메모, 알림 상태와 설정이 포함됩니다. 같은 드라이브의 로컬 사본만으로 디스크 손실에는 대비할 수 없습니다.
+## 새로 복제한 소스 실행
 
-## 개발 환경
-
-- `ui/`에 제품 React·TypeScript·Vite, `pop/`에 Python·FastAPI·SQLite·Windows 창 관리, `desktop.py`에 진입점이 있습니다.
-- `assets/`는 네이티브 아이콘, `scripts/`는 로컬 빌드, `tests/`는 격리 검사, `docs/`는 명세·계획·검증 기록입니다.
-- `prototype/`, `probe/`와 Step 01 캡처는 비교 기준입니다. 제품 빌드·실행에서 불러오지 않습니다.
-- WebView2가 설치된 Windows와 Python 3.12, Node.js 및 npm을 준비합니다. 실행에는 인터넷이 필요 없습니다. 새 환경에서 의존성을 구할 때만 다운로드가 필요합니다.
+Windows x64, Microsoft Edge WebView2 Runtime, Python 3.12와 Node.js 24 및 npm이 필요합니다. 처음 의존성을 설치할 때는 네트워크가 필요합니다. 복제한 저장소 최상위 폴더에서 PowerShell로 실행합니다. 폴더 이름은 자유롭게 지정할 수 있습니다.
 
 ```powershell
-uv venv --python 3.12 .venv
-uv pip install --python .venv/Scripts/python.exe -r requirements-dev.txt
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm ci --prefix ui --ignore-scripts
 npm run build --prefix ui
-.\.venv\Scripts\python.exe desktop.py
+.\.venv\Scripts\python.exe desktop.py --dev
 ```
 
-이 PC에는 npm 전역 명령이 없어 `node .lab/package/bin/npm-cli.js run build --prefix ui`로 빌드했습니다. 기존 검수용 EXE가 있으면 `Review.cmd`는 EXE를 우선합니다. UI를 수정했다면 소스 진입점에서 먼저 확인합니다. 로컬 묶음은 UI 빌드 후 `.\scripts\package.ps1`로 생성합니다. 이전 출력이 있다면 별도 보관한 뒤 진행합니다. [검사 명령과 오프라인 복구](docs/STEP02.md)를 참고하세요.
+앱이 로컬 서버를 직접 시작합니다. 별도 Vite 서버는 필요 없습니다. X는 기본적으로 트레이에 숨깁니다. 설정이나 트레이 메뉴에서 완전 종료할 수 있습니다.
 
-## Step 01 비교 기준
+### 로컬 검수와 데이터
 
-아래 조작은 보존한 시안에서만 동작합니다. [단일 HTML](prototype/preview/index.html) · [화면 갤러리](docs/GALLERY.html) · [당시 기술 실험](docs/DESKTOP_PROBE.md)
+[Review.cmd](Review.cmd)는 빌드된 개발 환경에서 사용합니다. 실행 파일과 가상환경은 저장소에 포함되지 않습니다.
+
+1. 로컬에 `dist\POP\POP.exe`가 있으면 해당 실행본을 우선 사용합니다.
+2. 실행본이 없으면 위에서 만든 `.venv`와 `ui/dist`를 사용합니다. 소스 수정 후에는 UI를 다시 빌드하고 위 Python 명령으로 최신 코드를 확인하세요.
+
+검수용 데이터의 기본 위치는 루트의 `.dev`입니다. 인수 없이 실행하는 패키지의 기본 위치는 `%LOCALAPPDATA%\POP`입니다. 백업은 해당 데이터 폴더의 `backups`에 저장됩니다. 기존 v2 DB는 백업을 만든 뒤 v3로 이전합니다. DB와 백업은 암호화되지 않으므로 개인 기록과 함께 공개하지 마세요.
+
+## 개발과 검증
+
+- `ui/`는 React·TypeScript·Vite, `pop/`은 FastAPI·Uvicorn·SQLite와 pywebview·WebView2·WinForms를 사용합니다. 로컬 패키지는 PyInstaller onedir 방식입니다.
+- 테스트와 패키징에는 `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`로 추가 도구를 설치합니다. [저장·복구 검사](docs/STEP02.md)와 [Step 03 검증](docs/STEP03.md)을 참고하세요.
+- [MIT License](LICENSE) · Copyright (c) 2026 BigHeadGDev · [외부 구성요소와 라이선스 고지](THIRD_PARTY_NOTICES.md)
+
+## Prototype
+
+### Step 01 인터랙티브 시안
+
+제품과 별개로 동작하는 초기 설계입니다. [화면 갤러리](docs/GALLERY.html)와 [기술 실험](docs/DESKTOP_PROBE.md)을 함께 보세요. 다음 명령으로 단일 HTML을 만듭니다.
+
+```powershell
+npm ci --prefix prototype --ignore-scripts
+npm run build --prefix prototype
+```
 
 파일 탐색기에서 `prototype/preview/index.html`을 Edge 또는 Chrome으로 엽니다. 파일 하나에 화면, 아이콘, 스타일과 예시가 포함돼 있어 서버나 설치가 필요 없습니다. 가상 기준일은 **2026년 12월 16일 수요일 09:15**입니다. 날짜와 약속까지 남은 시간은 예시 시각에 고정되며, 집중 타이머는 실제로 흐릅니다. 모든 입력은 메모리에만 남습니다. 새로고침과 시나리오 전환은 입력을 초기화합니다. 개인 기록은 넣지 마세요.
 

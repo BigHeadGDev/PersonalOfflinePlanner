@@ -15,9 +15,9 @@ Windows 11 x64 빌드 26300 · Python 3.12.16 · PyInstaller 6.22.3 onedir · �
 
 ## 로컬 화면
 
-[오늘](step03/home.png) · [차콜](step03/dark.png) · [월간](step03/month.png) · [입력](step03/edit.png) · [삭제 전 확인](step03/delete.png) · [620px](step03/narrow.png) · [빈 상태](step03/empty.png)
+[오늘](images/today.png) · [차콜](images/charcoal.png) · [월간](images/month.png)
 
-제품 Vite 빌드를 앱의 FastAPI 서버에서 열어 격리한 Edge로 캡처했다. 시안 비교를 위해 브라우저만 2026년 12월 16일 09시 15분으로 고정하고 가상 일정을 사용했다. 실제 실행에서는 PC의 현지 시간을 사용한다. 검수 캡처는 Git에서 제외하고 아래 검사로 재생성한다.
+제품 Vite 빌드를 앱의 FastAPI 서버에서 열어 격리한 Edge로 캡처했다. 시안 비교를 위해 브라우저만 2026년 12월 16일 09시 15분으로 고정하고 가상 일정을 사용했다. 실제 실행에서는 PC의 현지 시간을 사용한다. 대표 화면 세 장을 별도 보존했다. 입력, 삭제, 좁은 창, 빈 상태 등의 임시 화면은 아래 검사로 docs/step03에 다시 만든다.
 
 ## 확인한 결과
 

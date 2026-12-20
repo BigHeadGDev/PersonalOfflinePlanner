@@ -1,6 +1,6 @@
 # A05 · 데스크톱 실험과 기술 결정 근거
 
-**검사일 2026-12-21**　Windows 11 x64 빌드 26300, WebView2 159.0.4402.55, 화면 2대. 개인용 PC 한 대의 단기 결과다. [시안](../prototype/preview/index.html)은 단일 HTML, [창 실험](../probe/desktop.py)은 자동으로 닫히는 소형 Windows 프로그램이다. 두 결과물을 합친 제품 EXE나 운영 DB는 만들지 않았다.
+**검사일 2026-12-21**　Windows 11 x64 빌드 26300, WebView2 159.0.4402.55, 화면 2대. 개인용 PC 한 대의 단기 결과다. [시안](../README.md#prototype)은 단일 HTML, [창 실험](../probe/desktop.py)은 자동으로 닫히는 소형 Windows 프로그램이다. 두 결과물을 합친 제품 EXE나 운영 DB는 만들지 않았다.
 
 ## 환경부터 확인한 결과
 
@@ -52,12 +52,7 @@ Edge 임시 브라우저 컨텍스트에서 네트워크를 끄고 단일 파일
 
 ## 재현
 
-루트에서 실행한다. UI를 보기만 할 때는 아래 도구가 필요 없다. UI 빌드는 [README](../README.md)를 따른다. 이 PC의 npm을 다시 쓸 때는 아래처럼 자식 셸 범위에서만 캐시를 지정한다.
-
-```powershell
-$env:npm_config_cache = "$PWD\.lab\npm-cache"
-node .lab/package/bin/npm-cli.js run build --prefix prototype
-```
+저장소 루트에서 [시안 빌드 안내](../README.md#prototype)에 따라 단일 HTML을 만든다. 이미 빌드한 시안은 브라우저에서 바로 열 수 있다. 다음은 별도 기술 검증 도구를 준비하는 방법이다.
 
 새 환경에서는 Python 3.12, uv, WebView2와 Edge가 필요하다. 아래 첫 두 uv 명령은 실험용 가상 환경을 새로 준비할 때만 쓴다.
 
