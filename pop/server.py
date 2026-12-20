@@ -1,0 +1,160 @@
+"""Per-launch loopback listener. No public docs, CORS, URL credentials or request logging."""
+
+import secrets
+import socket
+import threading
+import time
+from pathlib import Path
+from typing import Literal
+from uuid import UUID
+
+import uvicorn
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+
+from . import VERSION
+from .storage import Conflict, InvalidData, Store, log_failure
+
+
+class Versioned(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    epoch: UUID
+    revision: int = Field(ge=0)
+
+
+class Memo(Versioned):
+    event: UUID
+    body: str = Field(max_length=100000)
+
+
+class Preferences(Versioned):
+    theme: Literal["light", "dark"]
+    close_action: Literal["tray", "exit"]
+
+
+class Restore(Versioned):
+    prefs_rev: int = Field(ge=0)
+    name: str = Field(max_length=90)
+
+
+def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, command):
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        headers = request.headers
+        if "http://" + headers.get("host", "") != origin:
+            return Response(status_code=403)
+        if request.url.path.startswith("/api/"):
+            if not secrets.compare_digest(headers.get("x-pop", "").encode(), token.encode()):
+                return Response(status_code=403)
+            if request.method != "GET" and headers.get("origin") != origin:
+                return Response(status_code=403)
+        try:
+            response = await call_next(request)
+        except Conflict:
+            response = JSONResponse({"error": "conflict"}, status_code=409)
+        except InvalidData as exc:
+            log_failure(store.root, "verify", exc)
+            response = JSONResponse({"error": "invalid"}, status_code=422)
+        except Exception as exc:
+            log_failure(store.root, "request", exc)
+            response = JSONResponse({"error": "io"}, status_code=503)
+        response.headers.update(
+            {
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-eval'; "
+                "style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; "
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            }
+        )
+        return response
+
+    @app.get("/api/state")
+    def state():
+        return store.state() | dict(path=str(store.root), profile=profile, version=VERSION)
+
+    @app.post("/api/memo")
+    def save(data: Memo):
+        with store.lock:
+            store.change(str(data.epoch), data.revision, text=data.body, event=str(data.event))
+            return state()
+
+    @app.post("/api/preferences")
+    def preferences(data: Preferences):
+        with store.lock:
+            store.change(str(data.epoch), data.revision, prefs=(data.theme, data.close_action))
+            return state()
+
+    @app.post("/api/backup")
+    def backup():
+        store.backup()
+        return state()
+
+    @app.post("/api/restore")
+    def restore(data: Restore):
+        store.restore(data.name, str(data.epoch), data.revision, data.prefs_rev)
+        return state()
+
+    @app.post("/api/ack")
+    def ack():
+        store.warning = False
+        return state()
+
+    @app.post("/api/window/{action}")
+    def window(action: Literal["mini", "main", "folder", "exit"]):
+        return {"accepted": command(action)}
+
+    app.mount("/", StaticFiles(directory=ui, html=True))
+    return app
+
+
+class Listener:
+    def __init__(self, store, ui, profile, command):
+        self.sock = socket.socket()
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        self.origin = f"http://127.0.0.1:{self.port}"
+        self.token = secrets.token_urlsafe(32)
+        app = make_app(store, self.origin, self.token, ui, profile, command)
+        self.server = uvicorn.Server(
+            uvicorn.Config(
+                app,
+                host="127.0.0.1",
+                port=self.port,
+                log_config=None,
+                proxy_headers=False,
+                access_log=False,
+                ws="none",
+                loop="asyncio",
+                http="h11",
+                lifespan="off",
+                timeout_keep_alive=2,
+            )
+        )
+        self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.sock]})
+
+    def url(self, mini=False):
+        return self.origin + ("/?mini#" if mini else "/#") + self.token
+
+    def __enter__(self):
+        self.thread.start()
+        for _ in range(250):
+            if self.server.started:
+                return self
+            if not self.thread.is_alive():
+                break
+            time.sleep(0.02)
+        self.__exit__()
+        raise RuntimeError("local server")
+
+    def __exit__(self, *_):
+        self.server.should_exit = True
+        self.thread.join()
+        self.sock.close()

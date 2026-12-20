@@ -1,0 +1,65 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font-family: 'Segoe UI Variable', 'Segoe UI', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  font-synthesis: none;
+}
+.shell {
+  --bg: #fdfcf8;
+  --rail: #f3f3ec;
+  --panel: #fffefa;
+  --ink: #242e2b;
+  --dim: #616d68;
+  --muted: #68756f;
+  --line: #e1e5dd;
+  --sub: #eceee6;
+  --solid: #286451;
+  --accent: #21624f;
+  --tint: #deece3;
+  --hover: #e9eee6;
+  --sky: #e1ede5;
+  --far: #c0d9ca;
+  --mid: #a0c4b7;
+  --low: #b5cfc1;
+  --pine: #7ca897;
+  --fir: #4e836f;
+  --sun: #fff4cf;
+  --warning: #a34534;
+  --warnbg: #fbeae6;
+  --shadow: 0 8px 32px #233b3020;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  font-size: 15px;
+  letter-spacing: -0.024em;
+  line-height: 1.5;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.shell.dark {
+  color-scheme: dark;
+  --bg: #202423;
+  --rail: #191d1c;
+  --panel: #282e2c;
+  --ink: #f2f3ed;
+  --dim: #bfcbc5;
+  --muted: #a4b3ab;
+  --line: #39413e;
+  --sub: #323a36;
+  --solid: #32745e;
+  --accent: #9addc2;
+  --tint: #2d493e;
+  --hover: #303a36;
+  --sky: #284239;
+  --far: #375b50;
+  --mid: #416b60;
+  --low: #34584c;
+  --pine: #224c40;
+  --fir: #173c34;
+  --sun: #dedcbb;
+  --warning: #ffb29f;
+  --warnbg: #503531;
+}
