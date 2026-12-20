@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POP · Step 01 화면 비교</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.55 'Segoe UI',
+          'Noto Sans KR',
+          sans-serif;
+        color: #202c27;
+        background: #f2f2ec;
+        letter-spacing: -0.025em;
+      }
+      main {
+        width: min(96%, 1760px);
+        margin: auto;
+        padding: 24px 0 48px;
+      }
+      header,
+      div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 25px 0 10px;
+      }
+      a {
+        text-decoration: none;
+        color: inherit;
+      }
+      header a {
+        background: #265e4e;
+        color: white;
+        padding: 10px 17px;
+        border-radius: 9px;
+        font-weight: 600;
+      }
+      p {
+        font-size: 14px;
+        color: #526359;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 19px;
+      }
+      #other {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      figure {
+        margin: 0;
+      }
+      img {
+        width: 100%;
+        display: block;
+        aspect-ratio: 1.5;
+        object-fit: contain;
+        background: #e7e9e1;
+        border-radius: 9px;
+        border: 1px solid #d8ddd6;
+      }
+      figcaption {
+        margin: 7px 0;
+        font-weight: 600;
+      }
+      a:hover figcaption {
+        color: #286553;
+        text-decoration: underline;
+      }
+      @media (max-width: 900px) {
+        #other {
+          grid-template-columns: 1fr 1fr;
+        }
+        section {
+          gap: 12px;
+        }
+      }
+      @media (max-width: 620px) {
+        #other,
+        section {
+          grid-template-columns: 1fr;
+        }
+        header {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>POP　·　Step 01 화면 비교</h1>
+        <a href="../prototype/preview/index.html">시안 열기　↗</a>
+      </header>
+      <p>가상 데이터로 촬영한 Edge 화면입니다. 이미지를 선택하면 원본 크기로 열립니다.</p>
+      <section id="themes"></section>
+      <h2>주요 화면과 사용 흐름</h2>
+      <section id="other"></section>
+    </main>
+    <script>
+      const screens = [
+        ['01-today', '오늘 · 아이보리'],
+        ['02-dark', '오늘 · 차콜'],
+        ['03-week', '주간 시간표'],
+        ['04-month', '월간 캘린더'],
+        ['05-focus', '집중 타이머와 미니 창'],
+        ['06-study', '공부 관리'],
+        ['07-notes', '메모와 검색'],
+        ['08-stats', '계획과 실제 기록'],
+        ['10-finish', '14문제 부분 완료'],
+        ['11-tomorrow', '다음 날 15번부터'],
+        ['12-shift', '고정 약속을 유지한 재배치'],
+        ['09-narrow', '좁은 창 · 620 × 900'],
+        ['16-mini', '분리한 미니 창 · 330 × 205'],
+        ['15-empty', '빈 화면'],
+        ['14-overlap', '긴 제목과 겹침 경고'],
+        ['13-retry', '메모 저장 실패와 재시도'],
+      ]
+      screens.forEach(([id, title], index) => {
+        const link = document.createElement('a'),
+          fig = document.createElement('figure'),
+          img = document.createElement('img'),
+          label = document.createElement('figcaption')
+        img.src = link.href = 'screens/' + id + '.png'
+        img.alt = title
+        label.textContent = title
+        fig.append(img, label)
+        link.append(fig)
+        document.getElementById(index < 2 ? 'themes' : 'other').append(link)
+      })
+    </script>
+  </body>
+</html>
