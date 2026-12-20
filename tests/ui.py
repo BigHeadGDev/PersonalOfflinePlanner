@@ -11,7 +11,7 @@ from pop.server import Listener
 
 
 def run():
-    output = BASE / "docs" / "step02"
+    output = BASE / "docs" / "step03"
     output.mkdir(exist_ok=True)
     (BASE / ".test").mkdir(exist_ok=True)
     errors = []
@@ -48,23 +48,26 @@ def run():
                 page.evaluate("document.fonts.ready")
                 page.screenshot(path=output / (name + ".png"))
 
+            click("메모")
             expect(field).to_have_value("")
             sample = "오늘의 공부 계획\n\n오전에는 자료해석 연습문제 20개 풀기\n오후에는 운영체제 4장 읽고 요약하기\n\n다음 시작점\n15번부터 이어서 풀기"
             field.fill(sample)
             expect(status).to_contain_text("저장됨")
             page.reload()
+            click("메모")
             expect(field).to_have_value(sample)
+            click("백업 및 복원")
             click("수동 백업")
             expect(page.locator(".notice")).to_contain_text("무결성")
             click("알림 닫기")
-            shot("home")
+            shot("manual")
             page.get_by_title("차콜 테마").click()
             expect(page.locator(".dark")).to_have_count(1)
-            shot("dark")
+            shot("manualDark")
             page.get_by_title("아이보리 테마").click()
             expect(page.locator(".dark")).to_have_count(0)
             page.set_viewport_size(dict(width=620, height=720))
-            shot("narrow")
+            shot("manualNarrow")
             assert page.evaluate(
                 "document.querySelector('main').scrollWidth===document.querySelector('main').clientWidth"
             )
@@ -74,7 +77,7 @@ def run():
             page.get_by_label("메인 창 닫기").select_option("exit")
             expect(page.get_by_label("메인 창 닫기")).to_have_value("exit")
             page.reload()
-            expect(page.locator(".side")).to_contain_text("닫으면 완전 종료")
+            click("메모")
             assert db.state()["prefs"]["close_action"] == "exit"
             # A real read-only database must not lose the draft or update the record.
             db.live.chmod(stat.S_IREAD)
@@ -97,7 +100,7 @@ def run():
             click("확인하고 복원")
             expect(page.locator(".notice")).to_contain_text("복원했습니다")
             assert len(db.list_backups()) == 2
-            click("오늘")
+            click("메모")
             expect(field).to_have_value(sample)
             assert db.state()["prefs"]["close_action"] == "tray"
             # The second view is a separate page served by the same app.
@@ -160,7 +163,7 @@ def run():
             print("restore, competing draft, queue and replay OK", flush=True)
             for w in (620, 960, 1280):
                 page.set_viewport_size(dict(width=w, height=720))
-                for i in (0, 1, 2):
+                for i in range(7):
                     page.locator("nav button").nth(i).click()
                     assert page.evaluate(
                         "document.querySelector('main').scrollWidth===document.querySelector('main').clientWidth"

@@ -1,5 +1,9 @@
+import type { Display, Entry } from './plan'
 export type Preferences = { theme: 'light' | 'dark'; close_action: 'tray' | 'exit'; revision: number }
 export type Snapshot = {
+  serial: number
+  display: Display
+  items: Entry[]
   epoch: string
   path: string
   profile: 'dev' | 'test' | 'user'
@@ -48,6 +52,7 @@ type Model = {
 }
 
 class Editor {
+  hasDraft = false
   private listeners = new Set<() => void>()
   private bus = new BroadcastChannel('pop-' + token)
   private pending?: Promise<boolean>
@@ -78,7 +83,7 @@ class Editor {
     window.popRefresh = this.refresh
     window.popPrepare = async () => {
       if (!this.model.data) return true
-      if (this.model.busy || this.composing) return false
+      if (this.model.busy || this.composing || this.hasDraft) return false
       this.set({ locked: true })
       return (await this.flush()) && this.model.stage === 'saved'
     }
@@ -206,6 +211,10 @@ class Editor {
     value?: string | Partial<Preferences>,
   ) => {
     if (this.model.locked || this.model.busy || !this.model.data) return
+    if (kind === 'restore' && this.hasDraft) {
+      this.set({ error: '입력 중인 항목을 먼저 저장하거나 취소하세요.' })
+      return
+    }
     const before = this.model.data
     this.set({ busy: true, error: '', message: '' })
     ++this.refreshId
@@ -225,7 +234,13 @@ class Editor {
               ...(value as Partial<Preferences>),
             }
           : kind === 'restore'
-            ? { name: value, epoch: d.epoch, revision: d.memo.revision, prefs_rev: d.prefs.revision }
+            ? {
+                name: value,
+                epoch: d.epoch,
+                revision: d.memo.revision,
+                prefs_rev: d.prefs.revision,
+                serial: before.serial,
+              }
             : {}
       const data = await api<Snapshot>(kind, payload)
       this.set({
@@ -259,6 +274,36 @@ class Editor {
       }
     }
   }
+  update = async (path: 'item' | 'display' | 'link', payload: object) => {
+    if (this.model.busy || this.model.locked) return '앞선 저장이 끝나면 다시 시도하세요.'
+    this.set({ busy: true, error: '', message: '' })
+    ++this.refreshId
+    try {
+      if (!(await this.flush())) return '메모 탭의 저장 상태를 확인하세요.'
+      if (path === 'link') {
+        if (!(await api<{ accepted: boolean }>(path, payload)).accepted) return '브라우저를 열 수 없습니다.'
+      } else {
+        const data = await api<Snapshot>(path, payload)
+        this.set({ data, draft: data.memo.body, stage: 'saved' })
+        this.bus.postMessage('changed')
+      }
+      return ''
+    } catch (e) {
+      this.again = true
+      return e instanceof Failed && e.status === 409
+        ? '변경 충돌이 있습니다. 최신본과 비교한 뒤 다시 저장하세요.'
+        : e instanceof Failed && e.status === 422
+          ? '날짜, 시각, 링크 또는 입력 길이를 확인하세요.'
+          : '처리 결과를 확인하지 못했습니다. 폴더 권한을 확인하고 다시 시도하세요.'
+    } finally {
+      this.set({ busy: false })
+      if (this.again) {
+        this.again = false
+        void this.refresh()
+      }
+    }
+  }
+  report = (error: string) => this.set({ error })
   command = async (name: 'mini' | 'main' | 'folder' | 'exit') => {
     try {
       if (!(await api<{ accepted: boolean }>('window/' + name, {})).accepted) throw new Error()

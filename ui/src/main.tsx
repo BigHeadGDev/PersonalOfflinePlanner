@@ -3,13 +3,11 @@ import { createRoot } from 'react-dom/client'
 import {
   Sun,
   Moon,
-  Settings2,
   Archive,
   FolderOpen,
   NotebookPen,
   Check,
   HardDrive,
-  ShieldCheck,
   PictureInPicture2,
   TriangleAlert,
   LoaderCircle,
@@ -18,23 +16,18 @@ import {
   Power,
   X,
   Maximize2,
-  ChevronRight,
-  ArrowLeft,
   CircleCheck,
   RefreshCw,
   Monitor,
   FileCheck2,
 } from 'lucide-react'
 import { editor, type Snapshot } from './editor'
-import { Brand, Hills } from './identity'
+import { Brand } from './identity'
 import './theme.css'
 import './styles.css'
+import { Workspace, display } from './Workspace'
 
 const mini = new URLSearchParams(location.search).has('mini')
-const labels = ['오늘', '백업 및 복원', '설정']
-const icons = [Sun, Archive, Settings2]
-const dateText = (date: Date) =>
-  date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
 const stamp = (s: string) =>
   new Date(s).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 function describe(name: string) {
@@ -94,7 +87,7 @@ function Memo() {
       <header>
         <h2>
           <NotebookPen />
-          메모
+          {mini ? '메모' : '빠른 메모장'}
         </h2>
         <div className="row">
           <Status />
@@ -190,8 +183,8 @@ function Backups({ data }: { data: Snapshot }) {
         </button>
       </header>
       <p>
-        저장된 메모와 설정을 함께 보관합니다. 복원하기 전에 다른 창의 입력을 저장하세요. 같은 드라이브에만 둔
-        사본은 디스크 고장에 대비할 수 없습니다.
+        할 일, 일정, 메모와 설정을 함께 보관합니다. 복원하기 전에 다른 창의 입력을 저장하세요. 같은
+        드라이브에만 둔 사본은 디스크 고장에 대비할 수 없습니다.
       </p>
       <div className="location">
         <FolderOpen />
@@ -241,8 +234,8 @@ function Backups({ data }: { data: Snapshot }) {
           </p>
         )}
         <p>
-          현재 메모와 설정을 선택한 시점의 내용으로 바꿉니다. 파일을 검증하고 복원 직전 백업을 만든 뒤
-          진행합니다.
+          현재 할 일, 일정, 메모와 설정을 선택한 시점의 내용으로 바꿉니다. 파일을 검증하고 복원 직전 백업을
+          만든 뒤 진행합니다.
         </p>
         <footer>
           <button className="button" onClick={() => dialog.current?.close()}>
@@ -277,8 +270,11 @@ function Settings({ data }: { data: Snapshot }) {
             <button
               key={theme}
               disabled={busy}
-              aria-pressed={data.prefs.theme === theme}
-              onClick={() => editor.action('preferences', { theme })}
+              aria-pressed={!data.display.system && data.prefs.theme === theme}
+              onClick={async () => {
+                if (data.display.system) await display(data, { system: false })
+                await editor.action('preferences', { theme })
+              }}
             >
               {theme === 'dark' ? (
                 <>
@@ -293,6 +289,33 @@ function Settings({ data }: { data: Snapshot }) {
               )}
             </button>
           ))}
+          <button aria-pressed={data.display.system} onClick={() => display(data, { system: true })}>
+            <Monitor />
+            시스템
+          </button>
+        </div>
+      </div>
+      <div className="setting">
+        <h3>글자 크기</h3>
+        <select
+          aria-label="글자 크기"
+          value={data.display.size}
+          onChange={(e) => display(data, { size: Number(e.target.value) })}
+        >
+          <option value="14">작게</option>
+          <option value="15">기본</option>
+          <option value="17">크게</option>
+        </select>
+      </div>
+      <div className="setting">
+        <h3>화면 밀도</h3>
+        <div className="toggle">
+          <button aria-pressed={!data.display.compact} onClick={() => display(data, { compact: false })}>
+            기본
+          </button>
+          <button aria-pressed={data.display.compact} onClick={() => display(data, { compact: true })}>
+            촘촘하게
+          </button>
         </div>
       </div>
       <div className="setting">
@@ -347,24 +370,14 @@ function Settings({ data }: { data: Snapshot }) {
   )
 }
 function App() {
-  const { data, error, message, stage, busy, locked } = useEditor()
-  const [page, nav] = useState(0)
-  const [day, setDay] = useState(new Date())
+  const { data, error, message, busy, locked } = useEditor()
+  const [systemDark, change] = useState(matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => {
-    const midnight = new Date()
-    midnight.setHours(24, 0, 0, 0)
-    const handle = setTimeout(() => setDay(new Date()), midnight.getTime() - Date.now() + 100)
-    return () => clearTimeout(handle)
-  }, [day])
-  const go = (i: number) => {
-    if (locked || busy) return
-    if (page === 0 && i !== 0 && stage !== 'saved') {
-      void editor.flush().then((ok) => {
-        if (ok) nav(i)
-      })
-    } else nav(i)
-    editor.dismiss()
-  }
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    const update = () => change(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   if (!data)
     return (
       <div className="shell loading">
@@ -381,7 +394,7 @@ function App() {
         )}
       </div>
     )
-  const dark = data.prefs.theme === 'dark'
+  const dark = data.display.system ? systemDark : data.prefs.theme === 'dark'
   const environment = data.profile === 'test' ? '테스트' : data.profile === 'dev' ? '개발용' : ''
   const alert = (error || message) && (
     <div className={'notice ' + (error ? 'bad' : '')} role="status">
@@ -393,7 +406,12 @@ function App() {
     </div>
   )
   return (
-    <div className={'shell ' + (dark ? 'dark ' : '') + (mini ? 'mini' : '')}>
+    <div
+      style={{ fontSize: data.display.size }}
+      className={
+        'shell ' + (data.display.compact ? 'compact ' : '') + (dark ? 'dark ' : '') + (mini ? 'mini' : '')
+      }
+    >
       {mini ? (
         <main>
           <header className="miniTitle">
@@ -406,66 +424,18 @@ function App() {
           <Memo />
         </main>
       ) : (
-        <>
-          <aside>
-            <Brand />
-            <nav>
-              {labels.map((label, i) => {
-                const Icon = icons[i]
-                return (
-                  <button
-                    key={label}
-                    title={label}
-                    aria-current={page === i ? 'page' : undefined}
-                    onClick={() => go(i)}
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </button>
-                )
-              })}
-            </nav>
-            <div className="bottom">
-              <div className="profile">
-                <HardDrive />
-                <span>{environment || '로컬 저장'}</span>
-              </div>
-              <button
-                className="icon"
-                title={dark ? '아이보리 테마' : '차콜 테마'}
-                onClick={() => editor.action('preferences', { theme: dark ? 'light' : 'dark' })}
-              >
-                {dark ? <Sun /> : <Moon />}
-              </button>
-            </div>
-          </aside>
-          <main>
-            <div className="inside">
-              <header className="title">
-                <div className="row">
-                  <h1>{labels[page]}</h1>
-                  {page === 0 && <span>{dateText(day)}</span>}
-                </div>
-                <div className="row">
-                  {environment && <span className="env">{environment}</span>}
-                  {page !== 0 ? (
-                    <button className="button" onClick={() => go(0)}>
-                      <ArrowLeft />
-                      오늘
-                    </button>
-                  ) : (
-                    <button
-                      disabled={busy || locked}
-                      className="button primary"
-                      onClick={() => editor.action('backup')}
-                    >
-                      <Archive />
-                      수동 백업
-                    </button>
-                  )}
-                </div>
-              </header>
-              {alert}
+        <Workspace
+          data={data}
+          dark={dark}
+          environment={environment}
+          busy={busy || locked}
+          memo={<Memo />}
+          backups={<Backups data={data} />}
+          settings={<Settings data={data} />}
+          status={<Status />}
+          alerts={
+            <>
+              {alert}{' '}
               {data.warning && (
                 <div className="notice bad">
                   <TriangleAlert />
@@ -481,78 +451,9 @@ function App() {
               {data.timer.phase === 'review' && (
                 <div className="notice">집중 기록 검토 대기 · 확인된 시간 {data.timer.confirmed}초</div>
               )}
-              {page === 0 ? (
-                <div className="today">
-                  <Memo />
-                  <div className="side">
-                    <section className="scenery">
-                      <Hills />
-                      <div>
-                        <PictureInPicture2 />
-                        미니 창
-                      </div>
-                      <h2>
-                        작은 창에서
-                        <br />
-                        이어서 쓰기
-                      </h2>
-                      <button className="button primary" onClick={() => editor.command('mini')}>
-                        미니 창 열기
-                        <ChevronRight />
-                      </button>
-                    </section>
-                    <section className="summary">
-                      <header>
-                        <h2>최근 백업</h2>
-                        <button title="백업 기록 열기" className="icon" onClick={() => go(1)}>
-                          <ChevronRight />
-                        </button>
-                      </header>
-                      <div className="info">
-                        <ShieldCheck />
-                        <div>
-                          <b>{data.backups.length ? describe(data.backups[0]).at : '백업 기록 없음'}</b>
-                          <p>
-                            {data.backups.length
-                              ? '저장된 사본 ' + data.backups.length + '개'
-                              : '수동 백업으로 현재 기록을 보관하세요.'}
-                          </p>
-                        </div>
-                      </div>
-                    </section>
-                    <section className="summary">
-                      <header>
-                        <h2>창 동작</h2>
-                        <button title="창 설정" className="icon" onClick={() => go(2)}>
-                          <Settings2 />
-                        </button>
-                      </header>
-                      <div className="info">
-                        <Monitor />
-                        <div>
-                          <b>
-                            {data.prefs.close_action === 'tray'
-                              ? '닫으면 트레이에서 대기'
-                              : '닫으면 완전 종료'}
-                          </b>
-                          <p>
-                            {data.prefs.close_action === 'tray'
-                              ? '트레이 아이콘을 두 번 눌러 복귀합니다.'
-                              : '저장을 마친 뒤 모든 창을 닫습니다.'}
-                          </p>
-                        </div>
-                      </div>
-                    </section>
-                  </div>
-                </div>
-              ) : page === 1 ? (
-                <Backups data={data} />
-              ) : (
-                <Settings data={data} />
-              )}
-            </div>
-          </main>
-        </>
+            </>
+          }
+        />
       )}
     </div>
   )
