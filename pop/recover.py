@@ -4,6 +4,7 @@ import argparse
 import tempfile
 from pathlib import Path
 
+from .planner import restore_reminders
 from .storage import connection, migrate_copy, promote, unpack, verify
 
 
@@ -16,6 +17,7 @@ def recover(archive: Path, output: Path):
         migrate_copy(candidate)
         with connection(candidate) as db, db:
             db.execute("UPDATE checkpoint SET phase='review' WHERE phase='active'")
+            restore_reminders(db)
         verify(candidate)
         output.mkdir(exist_ok=False)
         promote(candidate, output / "pop.sqlite3")

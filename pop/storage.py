@@ -15,10 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from . import VERSION
+from . import VERSION, planner
 
 APP_ID = 0x504F5001
-SCHEMA = 2
+SCHEMA = 3
 MAGIC = b"POP backup v1\n"
 NOTE_SQL = """CREATE TABLE memo (
     id TEXT PRIMARY KEY NOT NULL,
@@ -88,20 +88,24 @@ def verify(path: Path, *, allow_old=False):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
             raise InvalidData()
-        if version != SCHEMA and not (allow_old and version == 1):
+        if version != SCHEMA and not (allow_old and version in (1, 2)):
             raise InvalidData()
         actual = dict(db.execute("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
         expected = {"memo": NOTE_SQL}
-        if version == 2:
+        if version >= 2:
             expected.update(preferences=PREF_SQL, checkpoint=GUARD_SQL)
+        if version == 3:
+            expected.update(item=planner.ITEM_SQL, display=planner.DISPLAY_SQL)
         if actual != expected or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise InvalidData()
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise InvalidData()
-        for name in expected:
+        for name in expected.keys() - {"item"}:
             if db.execute(f"SELECT count(*) FROM {name}").fetchone()[0] != 1:
                 raise InvalidData()
         try:
+            if version == 3:
+                planner.validate(db)
             UUID(db.execute("SELECT id FROM memo").fetchone()[0])
         except ValueError as exc:
             raise InvalidData() from exc
@@ -137,10 +141,13 @@ def unpack(archive: Path, candidate: Path):
 
 
 def migrate_copy(candidate: Path):
-    if verify(candidate, allow_old=True) == 1:
+    version = verify(candidate, allow_old=True)
+    if version < SCHEMA:
         with connection(candidate) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            upgrade(db)
+            if version == 1:
+                upgrade(db)
+            planner.install(db)
     verify(candidate)
 
 
@@ -179,6 +186,7 @@ class Store:
                     db.execute("BEGIN IMMEDIATE")
                     initialize(db)
                     upgrade(db)
+                    planner.install(db)
                 verify(new)
                 promote(new, self.live)
         else:
@@ -218,6 +226,7 @@ class Store:
     def state(self):
         with self.lock, connection(self.live, readonly=True) as db:
             return dict(
+                **planner.state(db),
                 epoch=self.epoch,
                 warning=self.warning,
                 backups=self.list_backups(),
@@ -252,6 +261,24 @@ class Store:
                     if changed.rowcount != 1:
                         raise Conflict()
 
+    def plan(self, epoch, revision, *, item=None, request=None, action="save", display=None):
+        with self.lock, connection(self.live) as db, db:
+            if epoch != self.epoch:
+                raise Conflict()
+            db.execute("BEGIN IMMEDIATE")
+            if display is not None:
+                if not db.execute(
+                    "UPDATE display SET revision=revision+1,body=? WHERE revision=?",
+                    (display.model_dump_json(), revision),
+                ).rowcount:
+                    raise Conflict()
+            else:
+                planner.save(db, item, revision, request, utc(), Conflict, action)
+
+    def reminders(self, now):
+        with self.lock, connection(self.live) as db, db:
+            return planner.fire(db, now)
+
     def checkpoint(self, confirmed: int):
         """Internal E04 seam. Call only with verified active seconds; no wall-time inference."""
         with self.lock, connection(self.live) as db, db:
@@ -284,13 +311,14 @@ class Store:
             os.replace(archive, self.backups / name)
         return name
 
-    def restore(self, name: str, epoch: str, memo_rev: int, prefs_rev: int):
+    def restore(self, name: str, epoch: str, memo_rev: int, prefs_rev: int, serial: int):
         with self.lock, tempfile.TemporaryDirectory(dir=self.root) as folder:
             state = self.state()
-            if (epoch, memo_rev, prefs_rev) != (
+            if (epoch, memo_rev, prefs_rev, serial) != (
                 self.epoch,
                 state["memo"]["revision"],
                 state["prefs"]["revision"],
+                state["serial"],
             ):
                 raise Conflict()
             if name not in self.list_backups():
@@ -300,6 +328,7 @@ class Store:
             migrate_copy(candidate)
             with connection(candidate) as db, db:
                 db.execute("UPDATE checkpoint SET phase='review' WHERE phase='active'")
+                planner.restore_reminders(db)
             verify(candidate)
             self.backup("restore")
             promote(candidate, self.live)

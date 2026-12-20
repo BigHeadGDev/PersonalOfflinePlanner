@@ -10,7 +10,7 @@ from pathlib import Path
 import psutil
 
 from pop.config import BASE
-from pop.storage import Store
+from pop.storage import Store, connection, initialize, upgrade, verify
 from tests.packaged import main_window, user, wt
 
 
@@ -22,9 +22,14 @@ def run():
         build = shutil.copytree(BASE / "dist" / "POP", root / "dist" / "POP")
         dev = root / ".dev"
         db = Store(dev)
-        db.open()
-        db.change(db.epoch, 0, prefs=("light", "exit"))
-        db.close()
+        dev.mkdir()
+        with connection(db.live, create=True) as sql, sql:
+            initialize(sql)
+            upgrade(sql)
+            sql.execute("UPDATE preferences SET close_action='exit'")
+            sql.execute("UPDATE memo SET body='Step 02 가상 메모',revision=4")
+            old = dict(sql.execute("SELECT * FROM memo").fetchone())
+        assert verify(db.live, allow_old=True) == 2
         sandbox = root / "isolated"
         sandbox.mkdir()
         env = dict(os.environ, LOCALAPPDATA=str(sandbox), TEMP=folder, TMP=folder)
@@ -58,7 +63,13 @@ def run():
             assert proc.wait(16) in (None, 0)
             assert not psutil.wait_procs(children, timeout=8)[1]
             assert not db.marker.exists()
-            print("Review.cmd opened .dev only, exited cleanly.")
+            assert verify(db.live) == 3
+            assert db.state()["memo"] == old
+            assert len(db.list_backups()) == 1 and db.list_backups()[0].endswith(
+                "-migration.popbak"
+            )
+            assert not (dev / "errors.log").exists()
+            print("Review.cmd opened .dev only, migrated v2, preserved memo, exited cleanly.")
         finally:
             if proc.is_running():
                 proc.terminate()

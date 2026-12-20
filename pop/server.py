@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import VERSION
+from .planner import Item, Display
 from .storage import Conflict, InvalidData, Store, log_failure
 
 
@@ -34,7 +35,18 @@ class Preferences(Versioned):
     close_action: Literal["tray", "exit"]
 
 
+class Edit(Versioned):
+    item: Item
+    request: UUID
+    action: Literal["save", "snooze", "read"] = "save"
+
+
+class View(Versioned):
+    display: Display
+
+
 class Restore(Versioned):
+    serial: int = Field(ge=0)
     prefs_rev: int = Field(ge=0)
     name: str = Field(max_length=90)
 
@@ -90,6 +102,43 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
             store.change(str(data.epoch), data.revision, prefs=(data.theme, data.close_action))
             return state()
 
+    @app.post("/api/item")
+    def edit(data: Edit):
+        with store.lock:
+            store.plan(
+                str(data.epoch),
+                data.revision,
+                item=data.item,
+                request=str(data.request),
+                action=data.action,
+            )
+            command("reschedule")
+            return state()
+
+    @app.post("/api/display")
+    def display(data: View):
+        with store.lock:
+            store.plan(str(data.epoch), data.revision, display=data.display)
+            return state()
+
+    @app.post("/api/link")
+    def link(data: Edit):
+        import webbrowser
+
+        with store.lock:
+            current = state()
+            if (
+                data.item.url
+                and not data.item.deleted
+                and str(data.epoch) == current["epoch"]
+                and any(
+                    r["revision"] == data.revision and r["value"] == data.item.model_dump()
+                    for r in current["items"]
+                )
+            ):
+                return {"accepted": webbrowser.open(data.item.url)}
+            raise Conflict()
+
     @app.post("/api/backup")
     def backup():
         store.backup()
@@ -97,7 +146,8 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
 
     @app.post("/api/restore")
     def restore(data: Restore):
-        store.restore(data.name, str(data.epoch), data.revision, data.prefs_rev)
+        store.restore(data.name, str(data.epoch), data.revision, data.prefs_rev, data.serial)
+        command("reschedule")
         return state()
 
     @app.post("/api/ack")

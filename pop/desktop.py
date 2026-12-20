@@ -88,7 +88,36 @@ def run(profile, test_hook=None):
                     return
                 self.main.native.BeginInvoke(Action(fn))
 
+            def schedule(self, *_):
+                from datetime import datetime
+
+                if self.quitting:
+                    return
+                self.alarm.Stop()
+                try:
+                    count, due = store.reminders(datetime.now())
+                    if due:
+                        self.alarm.Interval = max(
+                            100, min(60000, int((due - datetime.now()).total_seconds() * 1000) + 50)
+                        )
+                        self.alarm.Start()
+                    if count:
+                        self.refresh()
+                        self.tray.ShowBalloonTip(
+                            5000,
+                            "POP",
+                            f"확인할 알림이 {count}건 있습니다.",
+                            winforms.WinForms.ToolTipIcon.Info,
+                        )
+                except Exception as exc:
+                    log_failure(store.root, "reminder", exc)
+                    self.alarm.Interval = 30000
+                    self.alarm.Start()
+
             def command(self, action):
+                if action == "reschedule":
+                    self.post(self.schedule)
+                    return True
                 if self.pending or self.quitting:
                     return False
                 self.post(
@@ -155,6 +184,7 @@ def run(profile, test_hook=None):
             def power_changed(self, *_):
                 try:
                     store.interrupt()
+                    self.post(self.schedule)
                     self.post(self.refresh)
                 except Exception as exc:
                     log_failure(store.root, "power", exc)
@@ -294,6 +324,11 @@ def run(profile, test_hook=None):
                     item.Click += callback
                 self.tray.ContextMenuStrip = self.menu
                 self.tray.Visible = True
+                self.tray.BalloonTipClicked += self.restore
+                self.alarm = Timer()
+                self.alarm.Tick += self.schedule
+                self.alarm.Interval = 1200
+                self.alarm.Start()
                 self.timer = Timer()
                 self.timer.Interval = 100
                 self.timer.Tick += self.check
@@ -364,6 +399,7 @@ def run(profile, test_hook=None):
                 self.quitting = True
                 SystemEvents.DisplaySettingsChanged -= self.display_changed
                 SystemEvents.PowerModeChanged -= self.power_changed
+                self.alarm.Dispose()
                 self.tray.Visible = False
                 self.tray.Dispose()
                 if self.mini:
