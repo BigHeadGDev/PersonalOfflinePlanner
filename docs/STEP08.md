@@ -4,7 +4,7 @@
 
 [실행 안내](../README.md) · [제품 명세](PROJECT_SPEC.md) · [개발계획과 작업 ID](DEVELOPMENT_PLAN.md) · [Step 07 검수](STEP07.md)
 
-Step 07 G01~G06은 채택됐다. Step 08 H01~H06은 구현과 자체 검증을 마쳤으며 사용자 검토를 기다린다. 이번 검증은 가상 데이터만 사용했다.
+Step 07 G01~G06은 채택됐다. Step 08 H01~H06은 전체 채택됐다. 집계와 히트맵은 유지했다. 이번 검증은 가상 데이터만 사용했다.
 
 ## 직접 확인하기
 
@@ -79,4 +79,4 @@ node tests/metrics.cjs
 
 관련 Python 검사 32개, Ruff, TypeScript 타입 검사, Vite 제품 빌드, 집계 모듈과 Edge 검사를 통과했다. [패키지 빌드](../scripts/package.ps1) 후 새 UI 파일 3개의 해시를 확인하고 `.\.venv\Scripts\python.exe -m tests.launcher`로 격리한 검수본을 실행했다. v7 자동 백업과 메모 ID·본문 보존, 창과 하위 프로세스 종료를 확인했다.
 
-Vite의 lucide-react 모듈 지시문과 PyInstaller의 pycparser.lextab, pycparser.yacctab, tzdata 경고가 있었다. 이번 실행 검사에서 관련 오류는 발생하지 않았다. 첫 실사용, 물리적 절전 복귀, 혼합 배율·모니터 분리, 장시간 상주 및 트레이 메모리, 다운로드·MOTW·설치와 배포 검증은 남아 있다. Step 09는 사용자 검토와 별도 요청 후에 진행한다.
+Vite의 lucide-react 모듈 지시문과 PyInstaller의 pycparser.lextab, pycparser.yacctab, tzdata 경고가 있었다. 이번 실행 검사에서 관련 오류는 발생하지 않았다. 첫 실사용, 물리적 절전 복귀, 혼합 배율·모니터 분리, 장시간 상주 및 트레이 메모리, 다운로드·MOTW·설치와 배포 검증은 남아 있다. [Step 09](STEP09.md)에서 통계의 주 시작 요일과 목표·회고의 월요일 기준이 다를 때 두 기간을 함께 표시한다.
