@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import VERSION, schedule
+from . import VERSION, schedule, focus
 from datetime import date
 from .planner import Item, Display
 from .storage import Conflict, InvalidData, Store, log_failure
@@ -34,6 +34,11 @@ class Memo(Versioned):
 class Preferences(Versioned):
     theme: Literal["light", "dark"]
     close_action: Literal["tray", "exit"]
+
+
+class Control(Versioned):
+    request: UUID
+    command: focus.Command
 
 
 class Group(Versioned):
@@ -81,6 +86,8 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
                 return Response(status_code=403)
         try:
             response = await call_next(request)
+        except focus.Overlap:
+            response = JSONResponse({"error": "overlap"}, status_code=412)
         except (ValueError, OverflowError):
             response = JSONResponse({"error": "invalid plan"}, status_code=422)
         except Conflict:
@@ -106,6 +113,21 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
     @app.get("/api/state")
     def state():
         return store.state() | dict(path=str(store.root), profile=profile, version=VERSION)
+
+    @app.post("/api/sound/{volume}")
+    def sound(volume: int):
+        if not 0 <= volume <= 100:
+            raise ValueError()
+        return {"accepted": command("sound:" + str(volume))}
+
+    @app.post("/api/focus")
+    def control(data: Control):
+        with store.lock:
+            event = store.control(str(data.epoch), data.revision, str(data.request), data.command)
+            command(event or "focus")
+            if event:
+                raise Conflict()
+            return state()
 
     @app.post("/api/memo")
     def save(data: Memo):
@@ -180,13 +202,19 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
 
     @app.post("/api/backup")
     def backup():
-        store.backup()
-        return state()
+        with store.lock:
+            if store.clock.running:
+                event = store.pulse(force=True)
+                if event:
+                    command(event)
+            store.backup()
+            return state()
 
     @app.post("/api/restore")
     def restore(data: Restore):
         store.restore(data.name, str(data.epoch), data.revision, data.prefs_rev, data.serial)
         command("reschedule")
+        command("focus")
         return state()
 
     @app.post("/api/ack")

@@ -76,6 +76,8 @@ class Item(Model):
     url: str = ""
     link: str = ""
     priority: Literal["normal", "high", "low"] = "normal"
+    goal: int = Field(default=0, ge=0, le=99999999)
+    unit: str = Field(default="", max_length=24)
     estimate: int = Field(default=0, ge=0, le=99999)
     checks: list[Check] = Field(default_factory=list, max_length=200)
     remind: int | None = Field(default=None, ge=0, le=10080)
@@ -84,6 +86,10 @@ class Item(Model):
     def valid(self):
         if str(UUID(self.id)) != self.id or not self.title.strip():
             raise ValueError("id or title")
+        if (self.goal and not self.unit.strip()) or (
+            (self.unit or self.goal) and self.kind != "task"
+        ):
+            raise ValueError("goal")
         if self.parked and (self.kind != "event" or self.fixed or self.allDay):
             raise ValueError("parked")
         if self.url:

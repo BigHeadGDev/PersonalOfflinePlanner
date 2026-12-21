@@ -15,10 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from . import VERSION, planner, schedule
+from . import VERSION, planner, schedule, focus
 
 APP_ID = 0x504F5001
-SCHEMA = 4
+SCHEMA = 5
 MAGIC = b"POP backup v1\n"
 NOTE_SQL = """CREATE TABLE memo (
     id TEXT PRIMARY KEY NOT NULL,
@@ -88,7 +88,7 @@ def verify(path: Path, *, allow_old=False):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
             raise InvalidData()
-        if version != SCHEMA and not (allow_old and version in (1, 2, 3)):
+        if version != SCHEMA and not (allow_old and version in (1, 2, 3, 4)):
             raise InvalidData()
         actual = dict(db.execute("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
         expected = {"memo": NOTE_SQL}
@@ -98,11 +98,13 @@ def verify(path: Path, *, allow_old=False):
             expected.update(item=planner.ITEM_SQL, display=planner.DISPLAY_SQL)
         if version >= 4:
             expected.update(schedule.TABLES)
+        if version >= 5:
+            expected.update(focus.TABLES)
         if actual != expected or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise InvalidData()
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise InvalidData()
-        for name in expected.keys() - {"item"} - schedule.TABLES.keys():
+        for name in expected.keys() - {"item", "focus_record"} - schedule.TABLES.keys():
             if db.execute(f"SELECT count(*) FROM {name}").fetchone()[0] != 1:
                 raise InvalidData()
         try:
@@ -110,6 +112,8 @@ def verify(path: Path, *, allow_old=False):
                 planner.validate(db)
             if version >= 4:
                 schedule.validate(db)
+            if version >= 5:
+                focus.validate(db)
             UUID(db.execute("SELECT id FROM memo").fetchone()[0])
         except ValueError as exc:
             raise InvalidData() from exc
@@ -153,7 +157,9 @@ def migrate_copy(candidate: Path):
                 upgrade(db)
             if version < 3:
                 planner.install(db)
-            schedule.install(db, utc())
+            if version < 4:
+                schedule.install(db, utc())
+            focus.install(db)
     verify(candidate)
 
 
@@ -178,6 +184,7 @@ class Store:
         self.lock = threading.RLock()
         self.epoch = str(uuid4())
         self.warning = False
+        self.clock = focus.Clock()
 
     def open(self):
         self.backups.mkdir(parents=True, exist_ok=True)
@@ -194,6 +201,7 @@ class Store:
                     upgrade(db)
                     planner.install(db)
                     schedule.install(db, utc())
+                    focus.install(db)
                 verify(new)
                 promote(new, self.live)
         else:
@@ -237,6 +245,7 @@ class Store:
             return dict(
                 **planner.state(db),
                 **schedule.snapshot(db),
+                **self.clock.snapshot(db),
                 epoch=self.epoch,
                 warning=self.warning,
                 backups=self.list_backups(),
@@ -333,6 +342,45 @@ class Store:
         with self.lock, connection(self.live) as db, db:
             return planner.fire(db, now)
 
+    def pulse(self, reason="", force=False):
+        """The Windows host arms a single deadline. Ordinary reads never write to SQLite."""
+        with self.lock:
+            at = self.clock.sample()
+            if not reason and not force and not self.clock.due(at):
+                return ""
+            with connection(self.live) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                state, rev, request = focus.load(db)
+                event = self.clock.advance(db, state, at, reason)
+                if event or self.clock.running:
+                    focus.persist(db, state, rev + bool(event), request)
+            self.clock.reset(state.session, at)
+            return event
+
+    def control(self, epoch, revision, request, command):
+        with self.lock:
+            if epoch != self.epoch:
+                raise Conflict()
+            at = self.clock.sample()
+            with connection(self.live) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                state, rev, last = focus.load(db)
+                if request == last:
+                    return ""
+                if rev != revision:
+                    raise Conflict()
+                event = self.clock.advance(db, state, at, "")
+                if not event:
+                    focus.apply(db, state, command, at, Conflict)
+                    db.execute("UPDATE display SET revision=revision+1")
+                focus.persist(db, state, rev + 1, last if event else request)
+            self.clock.reset(state.session, at)
+            return event
+
+    def focused(self):
+        with self.lock, connection(self.live, readonly=True) as db:
+            return focus.load(db)[0]
+
     def checkpoint(self, confirmed: int):
         """Internal E04 seam. Call only with verified active seconds; no wall-time inference."""
         with self.lock, connection(self.live) as db, db:
@@ -343,8 +391,9 @@ class Store:
             ).rowcount:
                 raise Conflict()
 
-    def interrupt(self):
+    def interrupt(self, reason="이전 실행 중단"):
         with self.lock, connection(self.live) as db, db:
+            self.pulse(reason)
             if db.execute("SELECT phase FROM checkpoint").fetchone()[0] == "active":
                 db.execute("UPDATE checkpoint SET phase='review'")
 
@@ -368,6 +417,8 @@ class Store:
     def restore(self, name: str, epoch: str, memo_rev: int, prefs_rev: int, serial: int):
         with self.lock, tempfile.TemporaryDirectory(dir=self.root) as folder:
             state = self.state()
+            if state["focus"]["session"]:
+                raise Conflict()
             if (epoch, memo_rev, prefs_rev, serial) != (
                 self.epoch,
                 state["memo"]["revision"],
@@ -383,6 +434,9 @@ class Store:
             with connection(candidate) as db, db:
                 db.execute("UPDATE checkpoint SET phase='review' WHERE phase='active'")
                 planner.restore_reminders(db)
+                resumed, rev, _ = focus.load(db)
+                if self.clock.advance(db, resumed, self.clock.sample(), "백업 복원"):
+                    focus.persist(db, resumed, rev + 1, "")
             verify(candidate)
             self.backup("restore")
             promote(candidate, self.live)

@@ -89,7 +89,7 @@ def main():
         launch(exe, home, crash=True)
         new = shutil.copytree(exe.parent, Path(temp) / "새 실행 폴더")
         launch(new / exe.name, home)
-        assert verify(db.live) == 4
+        assert verify(db.live) == 5
         assert db.state()["memo"]["body"] == "검수 한 건"
         assert db.state()["prefs"]["theme"] == "dark"
         assert not (home / "errors.log").exists()

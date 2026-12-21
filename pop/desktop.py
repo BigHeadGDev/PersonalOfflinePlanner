@@ -5,6 +5,8 @@ import hashlib
 import os
 import threading
 import time
+from uuid import uuid4
+from .focus import Command
 
 from .config import Layout, UI, fit
 from .server import Listener
@@ -13,6 +15,38 @@ from .storage import Store, log_failure
 kernel = ct.WinDLL("kernel32", use_last_error=True)
 kernel.CreateEventW.argtypes = [ct.c_void_p, ct.c_int, ct.c_int, ct.c_wchar_p]
 kernel.CreateEventW.restype = ct.c_void_p
+
+
+def chime(volume):
+    """Generate a quiet two-note cue locally, without changing system volume."""
+    import io
+    import math
+    import struct
+    import wave
+    import winsound
+
+    audio = io.BytesIO()
+    with wave.open(audio, "wb") as output:
+        output.setparams((1, 2, 22050, 0, "NONE", "NONE"))
+        for freq in (659, 988):
+            output.writeframes(
+                b"".join(
+                    struct.pack(
+                        "<h",
+                        int(
+                            115
+                            * volume
+                            * math.sin(2 * math.pi * freq * t / 22050)
+                            * math.sin(math.pi * t / 5200) ** 2
+                        ),
+                    )
+                    for t in range(5200)
+                )
+            )
+    try:
+        winsound.PlaySound(audio.getvalue(), winsound.SND_MEMORY | winsound.SND_NODEFAULT)
+    except RuntimeError:
+        pass
 
 
 class Instance:
@@ -121,7 +155,112 @@ def run(profile, test_hook=None):
                     self.alarm.Interval = 30000
                     self.alarm.Start()
 
+            def arm(self):
+                self.pacer.Stop()
+                interval = store.clock.interval()
+                if interval and not self.quitting:
+                    self.pacer.Interval = interval
+                    self.pacer.Start()
+
+            def pace(self, *_):
+                self.pacer.Stop()
+                try:
+                    event = store.pulse()
+                    if event:
+                        self.focus_changed(event)
+                    else:
+                        self.arm()
+                except Exception as exc:
+                    log_failure(store.root, "timer", exc)
+                    self.pacer.Interval = 10000
+                    self.pacer.Start()
+                    self.notify_error("집중 시간 저장에 실패했습니다. 잠시 후 다시 시도합니다.")
+
+            def focus_changed(self, event="focus"):
+                if self.quitting:
+                    return
+                self.arm()
+                state = store.focused()
+                s = state.session
+                phase = s.phase if s else "idle"
+                label = {
+                    "running": "집중 중",
+                    "paused": "일시정지",
+                    "finish": "결과 입력",
+                    "recovery": "복구 대기",
+                    "rest": "휴식 중",
+                    "restPaused": "휴식 정지",
+                    "ready": "다음 세트",
+                    "idle": "대기",
+                }[phase]
+                self.tray.Text = "POP · " + label
+                self.focus_item.Text = {
+                    "running": "집중 일시정지",
+                    "rest": "휴식 일시정지",
+                    "paused": "집중 재개",
+                    "restPaused": "휴식 재개",
+                    "idle": "바로 집중",
+                }.get(phase, "집중 화면 열기")
+                if event in ("expired", "rested"):
+                    self.tray.ShowBalloonTip(
+                        4000,
+                        "POP",
+                        "휴식이 끝났습니다."
+                        if event == "rested"
+                        else "타이머가 끝났습니다. 기록을 확인하세요.",
+                        winforms.WinForms.ToolTipIcon.Info,
+                    )
+                    if not state.options.muted and state.options.volume:
+                        threading.Thread(
+                            target=chime, args=(state.options.volume,), daemon=True
+                        ).start()
+                # Browser-originated changes already use the response and BroadcastChannel.
+                if event != "focus":
+                    self.refresh()
+
+            def tray_focus(self, *_):
+                try:
+                    info = store.state()
+                    s = info["focus"]["session"]
+                    op = {
+                        "idle": "start",
+                        "running": "pause",
+                        "rest": "pause",
+                        "restPaused": "resume",
+                        "paused": "resume",
+                    }.get(s["phase"] if s else "idle")
+                    if not op:
+                        self.open_focus()
+                        return
+                    event = store.control(
+                        info["epoch"], info["focus"]["revision"], str(uuid4()), Command(action=op)
+                    )
+                    self.focus_changed(event)
+                except Exception:
+                    self.notify_error("현재 집중 상태를 확인하세요.")
+                    self.refresh()
+
+            def from_mini(self):
+                self.restore()
+                self.main.native.browser.webview.ExecuteScriptAsync(
+                    "window.dispatchEvent(new Event('pop-result'))"
+                )
+
+            def open_focus(self):
+                self.restore()
+                self.main.native.browser.webview.ExecuteScriptAsync(
+                    "window.dispatchEvent(new Event('pop-focus'))"
+                )
+
             def command(self, action):
+                if action in ("focus", "expired", "rested", "review"):
+                    self.post(lambda: self.focus_changed(action))
+                    return True
+                if action.startswith("sound:"):
+                    threading.Thread(
+                        target=chime, args=(int(action.split(":")[1]),), daemon=True
+                    ).start()
+                    return True
                 if action == "reschedule":
                     self.post(self.schedule)
                     return True
@@ -130,7 +269,7 @@ def run(profile, test_hook=None):
                 self.post(
                     {
                         "mini": self.create_mini,
-                        "main": self.restore,
+                        "main": self.from_mini,
                         "exit": self.exit,
                         "folder": lambda: os.startfile(store.root),
                     }[action]
@@ -188,9 +327,12 @@ def run(profile, test_hook=None):
             def display_changed(self, *_):
                 self.post(lambda: [self.position(w) for w in self.windows()])
 
-            def power_changed(self, *_):
+            def power_changed(self, sender, event):
+                if str(event.Mode) == "StatusChange":
+                    return
                 try:
-                    store.interrupt()
+                    store.interrupt("절전 또는 전원 복귀")
+                    self.post(self.focus_changed)
                     self.post(self.schedule)
                     self.post(self.refresh)
                 except Exception as exc:
@@ -226,9 +368,9 @@ def run(profile, test_hook=None):
                         win = webview.create_window(
                             "POP · 미니 창",
                             self.server.url(True),
-                            width=390,
-                            height=350,
-                            min_size=(340, 290),
+                            width=355,
+                            height=315,
+                            min_size=(300, 240),
                             on_top=True,
                             hidden=True,
                             text_select=True,
@@ -296,7 +438,10 @@ def run(profile, test_hook=None):
                 view.NavigationStarting += restrict
                 view.AllowExternalDrop = False
 
+                previous_visibility = None
+
                 def memory_mode(*_):
+                    nonlocal previous_visibility
                     if win.native.IsDisposed or self.quitting or self.closing_mini:
                         return
                     try:
@@ -306,7 +451,15 @@ def run(profile, test_hook=None):
                                 not win.native.Visible
                                 or win.native.WindowState == FormWindowState.Minimized
                             )
+                            if hidden == previous_visibility:
+                                return
                             core.MemoryUsageTargetLevel = Memory.Low if hidden else Memory.Normal
+                            previous_visibility = hidden
+                            view.ExecuteScriptAsync(
+                                "window.popHidden="
+                                + ("true" if hidden else "false")
+                                + ";document.dispatchEvent(new Event('visibilitychange'))"
+                            )
                     except Exception as exc:
                         log_failure(store.root, "visibility", exc)
 
@@ -325,10 +478,13 @@ def run(profile, test_hook=None):
                 for label, callback in (
                     ("POP 열기", self.restore),
                     ("미니 창", self.create_mini),
+                    ("바로 집중", self.tray_focus),
                     ("완전 종료", self.exit),
                 ):
                     item = self.menu.Items.Add(label)
                     item.Click += callback
+                    if label == "바로 집중":
+                        self.focus_item = item
                 self.tray.ContextMenuStrip = self.menu
                 self.tray.Visible = True
                 self.tray.BalloonTipClicked += self.restore
@@ -336,6 +492,9 @@ def run(profile, test_hook=None):
                 self.alarm.Tick += self.schedule
                 self.alarm.Interval = 1200
                 self.alarm.Start()
+                self.pacer = Timer()
+                self.pacer.Tick += self.pace
+                self.post(self.focus_changed)
                 self.timer = Timer()
                 self.timer.Interval = 100
                 self.timer.Tick += self.check
@@ -353,6 +512,12 @@ def run(profile, test_hook=None):
                 )
 
             def exit(self, *_):
+                if store.focused().session:
+                    self.open_focus()
+                    self.notify_error(
+                        "완전 종료 전에 집중을 마치고 저장하거나 폐기하세요. 휴식은 종료할 수 있습니다."
+                    )
+                    return
                 self.prepare(False)
 
             def prepare(self, mini_only):
@@ -392,6 +557,8 @@ def run(profile, test_hook=None):
                     return
                 self.timer.Stop()
                 pending, self.pending = self.pending, None
+                if not self.mini_only and store.focused().session:
+                    failed = True
                 if failed:
                     for view, _ in pending:
                         view.ExecuteScriptAsync("window.popCancel?.()")
@@ -406,6 +573,7 @@ def run(profile, test_hook=None):
                 self.quitting = True
                 SystemEvents.DisplaySettingsChanged -= self.display_changed
                 SystemEvents.PowerModeChanged -= self.power_changed
+                self.pacer.Dispose()
                 self.alarm.Dispose()
                 self.tray.Visible = False
                 self.tray.Dispose()
