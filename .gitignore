@@ -6,6 +6,10 @@
 /artifacts/
 /out/
 **/WebView2/
+!/licenses/WebView2/
+/licenses/WebView2/*
+!/licenses/WebView2/LICENSE.txt
+!/licenses/WebView2/NOTICE.txt
 **/backups/
 /exports/
 **/backup-status.json
@@ -34,6 +38,7 @@ POP-weekly-*.md
 /local/
 *.exe
 *.spec
+!/scripts/pop.spec
 /prototype/preview/
 /docs/step[0-9][0-9]/
 *.zip
@@ -83,6 +88,8 @@ service-account*.json
 .vscode/settings.local.json
 .vscode/*.private.json
 *.local.code-workspace
+/release/
+**/updates.json
 /review-output/
 /test-results/
 /playwright-report/

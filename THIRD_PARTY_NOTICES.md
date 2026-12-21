@@ -1,6 +1,6 @@
 # Third-party notices
 
-[POP의 MIT 라이선스](LICENSE)는 BigHeadGDev가 작성한 부분에 적용된다. 외부 구성요소는 각자의 저작권과 라이선스를 유지한다. 이 문서는 Step 03 소스와 가상 화면을 기준으로 한다. 저장소에는 설치된 패키지, 컴파일된 UI, 실행 파일과 WebView2 런타임을 포함하지 않는다.
+[POP의 MIT 라이선스](LICENSE)는 BigHeadGDev가 작성한 부분에 적용된다. 외부 구성요소는 각자의 저작권과 라이선스를 유지한다. 이 문서는 v1.0.0 Windows x64 후보의 소스와 배포 파일을 기준으로 한다. 저장소에는 설치된 패키지, 컴파일된 UI, 실행 파일과 WebView2 런타임을 포함하지 않는다.
 
 ## 제품 및 시안
 
@@ -21,7 +21,16 @@
 - [PyInstaller 6.22.3](https://pyinstaller.org/en/stable/license.html)은 GPL-2.0-or-later와 부트로더 예외를 제공한다. 예외는 결합한 실행 파일에 포함된 부트로더와 관련 파일에 적용된다. 도구 자체나 수정본을 배포할 때는 별도 조건을 확인한다.
 - [제품 잠금 파일](ui/package-lock.json)과 [시안 잠금 파일](prototype/package-lock.json)에는 MPL-2.0 등 전이 의존성도 있다. 빌드 도구와 최종 배포물에 실제 포함되는 코드를 구분한다.
 
-## 실행 파일 배포 전 확인
+## Windows x64 배포 구성
+
+- [라이선스 원문](licenses/)에 별도 고지를 제공한다. [Python](licenses/Python/)은 CPython과 bzip2, Expat, libffi, XZ, mpdecimal, OpenSSL, SQLite, zlib 고지를 포함한다. Python 3.12.16 독립 빌드와 같은 구성의 고지를 사용한다. 빌드 입력만으로 모든 정적 링크의 버전을 보증하지 않는다.
+- [Python 패키지](licenses/Python-Packages/) 고지는 배포에 사용하는 고정 버전별 원문이다. ClrLoader와 Python.Runtime은 각각 clr_loader와 pythonnet에 해당한다. proxy_tools 0.1.0은 패키지 표기와 별도로 소스의 BSD 고지를 보존한다. [Rust와 빌드 런타임](licenses/Runtime/)에 pydantic_core 2.50.5의 의존 구성요소와 PyInstaller 원문을 보수적으로 포함한다.
+- [프런트엔드](licenses/Frontend/)에는 React, React DOM, Scheduler, Lucide와 Feather, Vite의 모듈 로더, pywebview의 domJSON 0.1.2가 포함된다. domJSON 소스 헤더는 Copyright (c) 2013 Alex Zaslavsky이며 2014 고지도 함께 제공한다.
+- [WebView2 SDK 1.0.3856.49](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3856.49)의 Core와 WinForms 및 pywebview가 경로를 확인하는 세 플랫폼 로더에 [BSD 원문](licenses/WebView2/LICENSE.txt)과 [NOTICE](licenses/WebView2/NOTICE.txt)를 제공한다. 실제 앱은 x64 전용이다. WebView2 Evergreen과 Visual C++ v14 런타임은 별도 설치한다.
+- 설치 스크립트는 Project Planner v1.4.2의 [MIT 고지](licenses/ProjectPlanner-MIT.txt)를 유지한다. 설치 프로그램은 Inno Setup 6으로 생성한다. Copyright (C) 1997-2026 Jordan Russell. Portions Copyright (C) 2000-2026 Martijn Laan. https://jrsoftware.org/
+- 앱과 표준 라이브러리를 묶은 실행 파일에 PyInstaller의 원본 부트로더 예외를 사용한다. 개발용 도구 자체, Node.js, 다른 프로젝트의 실행 파일과 사용자 프로필은 포함하지 않는다.
+
+## 배포 시 확인
 
 1. 최종 onedir 폴더와 UI 번들에서 Python 표준 라이브러리, 전이 패키지, 네이티브 DLL, WebView2 SDK·로더와 런타임 포함 여부를 대조한다.
 2. 실제 포함 버전의 라이선스 원문, 저작권, 면책, NOTICE 및 수정 표시를 수집한다. 소스 제공 조건이 있는 파일의 포함 여부와 제공 방법을 검토하고 고지 파일을 배포물에서도 읽을 수 있게 한다.

@@ -1,0 +1,2 @@
+# Preserve original third-party text, including alignment and line endings.
+/licenses/** -text -whitespace
