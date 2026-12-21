@@ -95,7 +95,14 @@ def run(profile, test_hook=None):
                     return
                 self.alarm.Stop()
                 try:
+                    today = datetime.now().date()
+                    if store.expanded_day != today and store.expand(today):
+                        self.refresh()
                     count, due = store.reminders(datetime.now())
+                    if due is None and store.has_repeats():
+                        from datetime import timedelta
+
+                        due = datetime.combine(today + timedelta(days=1), datetime.min.time())
                     if due:
                         self.alarm.Interval = max(
                             100, min(60000, int((due - datetime.now()).total_seconds() * 1000) + 50)

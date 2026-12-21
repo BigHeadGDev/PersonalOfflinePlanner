@@ -31,6 +31,17 @@ class Display(Model):
     system: bool = False
     collapsed: bool = False
     compact: bool = False
+    trayHidden: bool = False
+    hourHeight: int = Field(default=68, ge=44, le=144)
+    firstHour: int = Field(default=7, ge=0, le=23)
+    lastHour: int = Field(default=23, ge=1, le=24)
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.firstHour >= self.lastHour:
+            raise ValueError("hours")
+        return self
+
     size: Literal[14, 15, 17] = 15
 
 
@@ -58,6 +69,7 @@ class Item(Model):
     end: str = ""
     allDay: bool = False
     fixed: bool = False
+    parked: bool = False
     pin: bool = False
     color: Literal["green", "blue", "purple", "gold", "red"] = "green"
     location: str = Field(default="", max_length=300)
@@ -72,6 +84,8 @@ class Item(Model):
     def valid(self):
         if str(UUID(self.id)) != self.id or not self.title.strip():
             raise ValueError("id or title")
+        if self.parked and (self.kind != "event" or self.fixed or self.allDay):
+            raise ValueError("parked")
         if self.url:
             parsed = TypeAdapter(HttpUrl).validate_python(self.url)
             if (
@@ -114,7 +128,12 @@ class Item(Model):
         return self
 
     def alarm_time(self):
-        if self.remind is not None and self.status == "open" and not self.deleted:
+        if (
+            self.remind is not None
+            and self.status == "open"
+            and not self.deleted
+            and not self.parked
+        ):
             return (minute(self.start) - timedelta(minutes=self.remind)).isoformat(
                 timespec="minutes"
             )
@@ -181,7 +200,7 @@ def state(db):
 def save(db, item, revision, request, now, conflict, action="save"):
     old = db.execute("SELECT * FROM item WHERE id=?", (item.id,)).fetchone()
     body = item.model_dump_json()
-    if old and old["request"] == request and old["body"] == body:
+    if old and old["request"] == request and Item.model_validate_json(old["body"]) == item:
         return
     if (old["revision"] if old else 0) != revision:
         raise conflict()
@@ -206,25 +225,26 @@ def save(db, item, revision, request, now, conflict, action="save"):
         due = ""
     alarm = "pending" if due else "off"
     if action != "save":
-        if not old or old["alarm"] != "fired" or old["body"] != body:
+        if not old or old["alarm"] != "fired" or prev != item:
             raise conflict()
         if action == "snooze":
             due = (datetime.now() + timedelta(minutes=5)).isoformat(timespec="seconds")
         else:
             alarm, due = "read", old["due"]
-    elif prev and (prev.start, prev.remind, prev.status, prev.deleted, prev.link) == (
+    elif prev and (prev.start, prev.remind, prev.status, prev.deleted, prev.link, prev.parked) == (
         item.start,
         item.remind,
         item.status,
         item.deleted,
         item.link,
+        item.parked,
     ):
         alarm, due = old["alarm"], old["due"]
     elif (
         due
         and due <= datetime.now().isoformat(timespec="minutes")
         and prev
-        and (prev.deleted or prev.status != "open")
+        and (prev.parked or prev.deleted or prev.status != "open")
     ):
         alarm = "read"
     db.execute(

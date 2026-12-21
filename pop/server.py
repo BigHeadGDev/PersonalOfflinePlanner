@@ -14,7 +14,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import VERSION
+from . import VERSION, schedule
+from datetime import date
 from .planner import Item, Display
 from .storage import Conflict, InvalidData, Store, log_failure
 
@@ -35,7 +36,21 @@ class Preferences(Versioned):
     close_action: Literal["tray", "exit"]
 
 
+class Group(Versioned):
+    command: schedule.Batch
+    request: UUID
+    preview: bool
+
+
+class Range(BaseModel):
+    center: date
+
+
 class Edit(Versioned):
+    scope: Literal["one", "create", "following", "all"] = "one"
+    pattern: schedule.Pattern | None = None
+    unlock: bool = False
+    serial: int | None = None
     item: Item
     request: UUID
     action: Literal["save", "snooze", "read"] = "save"
@@ -66,6 +81,8 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
                 return Response(status_code=403)
         try:
             response = await call_next(request)
+        except (ValueError, OverflowError):
+            response = JSONResponse({"error": "invalid plan"}, status_code=422)
         except Conflict:
             response = JSONResponse({"error": "conflict"}, status_code=409)
         except InvalidData as exc:
@@ -111,7 +128,29 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
                 item=data.item,
                 request=str(data.request),
                 action=data.action,
+                scope=data.scope,
+                pattern=data.pattern,
+                unlock=data.unlock,
+                serial=data.serial,
             )
+            command("reschedule")
+            return state()
+
+    @app.post("/api/range")
+    def expand(data: Range):
+        with store.lock:
+            if store.expand(data.center):
+                command("reschedule")
+            return state()
+
+    @app.post("/api/batch")
+    def batch(data: Group):
+        with store.lock:
+            result = store.batch(
+                str(data.epoch), data.revision, data.command, str(data.request), data.preview
+            )
+            if data.preview:
+                return result
             command("reschedule")
             return state()
 

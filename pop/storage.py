@@ -15,10 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from . import VERSION, planner
+from . import VERSION, planner, schedule
 
 APP_ID = 0x504F5001
-SCHEMA = 3
+SCHEMA = 4
 MAGIC = b"POP backup v1\n"
 NOTE_SQL = """CREATE TABLE memo (
     id TEXT PRIMARY KEY NOT NULL,
@@ -88,24 +88,28 @@ def verify(path: Path, *, allow_old=False):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
             raise InvalidData()
-        if version != SCHEMA and not (allow_old and version in (1, 2)):
+        if version != SCHEMA and not (allow_old and version in (1, 2, 3)):
             raise InvalidData()
         actual = dict(db.execute("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
         expected = {"memo": NOTE_SQL}
         if version >= 2:
             expected.update(preferences=PREF_SQL, checkpoint=GUARD_SQL)
-        if version == 3:
+        if version >= 3:
             expected.update(item=planner.ITEM_SQL, display=planner.DISPLAY_SQL)
+        if version >= 4:
+            expected.update(schedule.TABLES)
         if actual != expected or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise InvalidData()
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise InvalidData()
-        for name in expected.keys() - {"item"}:
+        for name in expected.keys() - {"item"} - schedule.TABLES.keys():
             if db.execute(f"SELECT count(*) FROM {name}").fetchone()[0] != 1:
                 raise InvalidData()
         try:
-            if version == 3:
+            if version >= 3:
                 planner.validate(db)
+            if version >= 4:
+                schedule.validate(db)
             UUID(db.execute("SELECT id FROM memo").fetchone()[0])
         except ValueError as exc:
             raise InvalidData() from exc
@@ -147,7 +151,9 @@ def migrate_copy(candidate: Path):
             db.execute("BEGIN IMMEDIATE")
             if version == 1:
                 upgrade(db)
-            planner.install(db)
+            if version < 3:
+                planner.install(db)
+            schedule.install(db, utc())
     verify(candidate)
 
 
@@ -187,6 +193,7 @@ class Store:
                     initialize(db)
                     upgrade(db)
                     planner.install(db)
+                    schedule.install(db, utc())
                 verify(new)
                 promote(new, self.live)
         else:
@@ -200,6 +207,8 @@ class Store:
                     snapshot(self.live, new)
                     migrate_copy(new)
                     promote(new, self.live)
+        self.expanded_day = None
+        self.expand(datetime.now().date())
         self.marker.write_text(utc(), encoding="ascii")
         self.interrupt()
 
@@ -227,6 +236,7 @@ class Store:
         with self.lock, connection(self.live, readonly=True) as db:
             return dict(
                 **planner.state(db),
+                **schedule.snapshot(db),
                 epoch=self.epoch,
                 warning=self.warning,
                 backups=self.list_backups(),
@@ -261,7 +271,20 @@ class Store:
                     if changed.rowcount != 1:
                         raise Conflict()
 
-    def plan(self, epoch, revision, *, item=None, request=None, action="save", display=None):
+    def plan(
+        self,
+        epoch,
+        revision,
+        *,
+        item=None,
+        request=None,
+        action="save",
+        display=None,
+        scope="one",
+        pattern=None,
+        unlock=False,
+        serial=None,
+    ):
         with self.lock, connection(self.live) as db, db:
             if epoch != self.epoch:
                 raise Conflict()
@@ -273,7 +296,38 @@ class Store:
                 ).rowcount:
                     raise Conflict()
             else:
-                planner.save(db, item, revision, request, utc(), Conflict, action)
+                schedule.edit(
+                    db,
+                    item,
+                    revision,
+                    request,
+                    utc(),
+                    Conflict,
+                    action,
+                    scope,
+                    pattern,
+                    unlock,
+                    serial,
+                )
+
+    def expand(self, center):
+        with self.lock, connection(self.live) as db, db:
+            before = db.total_changes
+            schedule.materialize(db, center, utc(), Conflict)
+            if center == datetime.now().date():
+                self.expanded_day = center
+            return db.total_changes > before
+
+    def batch(self, epoch, serial, command, request, preview):
+        with self.lock, connection(self.live) as db, db:
+            if epoch != self.epoch:
+                raise Conflict()
+            db.execute("BEGIN IMMEDIATE")
+            return schedule.batch(db, command, serial, request, utc(), Conflict, preview)
+
+    def has_repeats(self):
+        with self.lock, connection(self.live, readonly=True) as db:
+            return db.execute("SELECT 1 FROM series LIMIT 1").fetchone() is not None
 
     def reminders(self, now):
         with self.lock, connection(self.live) as db, db:
@@ -333,3 +387,4 @@ class Store:
             self.backup("restore")
             promote(candidate, self.live)
             self.epoch = str(uuid4())
+            self.expanded_day = None
