@@ -222,21 +222,18 @@ def run(profile, test_hook=None):
 
             def tray_focus(self, *_):
                 try:
-                    info = store.state()
-                    s = info["focus"]["session"]
+                    phase, revision = store.tray_state()
                     op = {
                         "idle": "start",
                         "running": "pause",
                         "rest": "pause",
                         "restPaused": "resume",
                         "paused": "resume",
-                    }.get(s["phase"] if s else "idle")
+                    }.get(phase)
                     if not op:
                         self.open_focus()
                         return
-                    event = store.control(
-                        info["epoch"], info["focus"]["revision"], str(uuid4()), Command(action=op)
-                    )
+                    event = store.control(store.epoch, revision, str(uuid4()), Command(action=op))
                     store.queue_auto()
                     self.focus_changed(event)
                 except Exception:
@@ -346,8 +343,13 @@ def run(profile, test_hook=None):
                 except Exception as exc:
                     log_failure(store.root, "power", exc)
 
+            deferred = False
+
             def refresh(self):
                 for win in self.windows():
+                    if win is self.main and not win.native.Visible:
+                        self.deferred = True
+                        continue
                     win.native.browser.webview.ExecuteScriptAsync("window.popRefresh?.()")
 
             def restore(self, *_):
@@ -356,6 +358,9 @@ def run(profile, test_hook=None):
                     f.WindowState = FormWindowState.Normal
                 self.position(self.main)
                 f.Show()
+                if self.deferred:
+                    self.deferred = False
+                    f.browser.webview.ExecuteScriptAsync("window.popRefresh?.()")
                 f.Activate()
                 ct.windll.user32.SetForegroundWindow(ct.c_void_p(f.Handle.ToInt64()))
 
@@ -417,7 +422,7 @@ def run(profile, test_hook=None):
                         return
                     self.save_bounds(win)
                     try:
-                        tray_mode = store.state()["prefs"]["close_action"] == "tray"
+                        tray_mode = store.tray_mode()
                     except Exception as exc:
                         log_failure(store.root, "close", exc)
                         tray_mode = True
@@ -447,9 +452,42 @@ def run(profile, test_hook=None):
                 view.AllowExternalDrop = False
 
                 previous_visibility = None
+                delay = Timer()
+                delay.Interval = 1800
+                probe = None
+
+                def suspend(*_):
+                    nonlocal probe
+                    delay.Stop()
+                    if (
+                        self.quitting
+                        or self.pending
+                        or self.mini
+                        or win.native.Visible
+                        or win.native.IsDisposed
+                    ):
+                        return
+                    try:
+                        core = view.CoreWebView2
+                        if (
+                            core
+                            and probe
+                            and probe.IsCompleted
+                            and not probe.IsFaulted
+                            and probe.Result == "true"
+                        ):
+                            core.TrySuspendAsync()
+                    except Exception:
+                        # Older WebView2 builds may decline suspension.
+                        pass
+                    finally:
+                        probe = None
+
+                delay.Tick += suspend
+                win.native.Disposed += lambda *_: delay.Dispose()
 
                 def memory_mode(*_):
-                    nonlocal previous_visibility
+                    nonlocal previous_visibility, probe
                     if win.native.IsDisposed or self.quitting or self.closing_mini:
                         return
                     try:
@@ -461,6 +499,11 @@ def run(profile, test_hook=None):
                             )
                             if hidden == previous_visibility:
                                 return
+                            delay.Stop()
+                            if win is self.main:
+                                view.Visible = win.native.Visible
+                            if not hidden and core.IsSuspended:
+                                core.Resume()
                             core.MemoryUsageTargetLevel = Memory.Low if hidden else Memory.Normal
                             previous_visibility = hidden
                             view.ExecuteScriptAsync(
@@ -468,6 +511,14 @@ def run(profile, test_hook=None):
                                 + ("true" if hidden else "false")
                                 + ";document.dispatchEvent(new Event('visibilitychange'))"
                             )
+                            if (
+                                hidden
+                                and win is self.main
+                                and not win.native.Visible
+                                and not self.mini
+                            ):
+                                probe = view.ExecuteScriptAsync("window.popIdle?.() === true")
+                                delay.Start()
                     except Exception as exc:
                         log_failure(store.root, "visibility", exc)
 
@@ -541,6 +592,8 @@ def run(profile, test_hook=None):
                 for win in targets:
                     self.save_bounds(win)
                     view = win.native.browser.webview
+                    if view.CoreWebView2 and view.CoreWebView2.IsSuspended:
+                        view.CoreWebView2.Resume()
                     task = view.ExecuteScriptAsync(
                         "window.popReady=null; if(window.popPrepare){"
                         "window.popPrepare().then(ok=>window.popReady=ok).catch(()=>window.popReady=false)"

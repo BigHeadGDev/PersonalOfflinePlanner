@@ -545,6 +545,15 @@ class Store:
             self.clock.reset(state.session, at)
             return event
 
+    def tray_mode(self):
+        with self.lock, connection(self.live, readonly=True) as db:
+            return db.execute("SELECT close_action FROM preferences").fetchone()[0] == "tray"
+
+    def tray_state(self):
+        with self.lock, connection(self.live, readonly=True) as db:
+            state, rev, _ = focus.load(db)
+            return state.session.phase if state.session else "idle", rev
+
     def focused(self):
         with self.lock, connection(self.live, readonly=True) as db:
             return focus.load(db)[0]
