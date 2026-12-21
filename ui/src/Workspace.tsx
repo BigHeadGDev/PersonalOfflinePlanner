@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import {
+  CalendarRange,
   Sun,
   Moon,
   Settings2,
@@ -45,9 +46,20 @@ import {
   type Display,
 } from './plan'
 import './workspace.css'
+import { Timetable } from './Timetable'
+import { planned, plus } from './plan'
 
-const pages = ['오늘', '월간 캘린더', '할 일', '메모', '휴지통', '백업 및 복원', '설정'] as const
-const icons = [Sun, CalendarDays, ListChecks, NotebookPen, Trash2, Archive, Settings2]
+const pages = [
+  '오늘',
+  '월간 캘린더',
+  '할 일',
+  '메모',
+  '휴지통',
+  '백업 및 복원',
+  '설정',
+  '주간 시간표',
+] as const
+const icons = [Sun, CalendarDays, ListChecks, NotebookPen, Trash2, Archive, Settings2, CalendarRange]
 const weekdays = Array.from('월화수목금토일')
 const monthName = (day: string) => day.slice(0, 4) + '년 ' + Number(day.slice(5, 7)) + '월'
 const dateName = (day: string) =>
@@ -94,13 +106,26 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
     current = today + 'T' + clock(now)
   const isMonth = page === 1 && !daily
   const prefs = data.display
-  const show = (entry: Draft['entry']) => {
+  const show = (entry: Draft['entry'], seed?: Item) => {
     if (busy) return
     editor.hasDraft = true
-    setDraft({ entry, epoch: data.epoch })
+    setDraft({ entry, epoch: data.epoch, serial: data.serial, seed })
   }
   const edit = (i: Item) => show(byId.get(i.id)!)
-  const create = (kind: Kind, task?: Item) => show(blank(kind, day, task))
+  const create = (kind: Kind, task?: Item) => {
+    const entry = blank(kind, day, task)
+    if (task?.estimate && kind === 'event')
+      entry.value.end = plus(entry.value.start, Math.max(15, task.estimate - planned(events, task.id)))
+    show(entry)
+  }
+  const hasRules = Object.keys(data.occurrences).length > 0
+  useEffect(() => {
+    if (hasRules) void editor.expand(day)
+  }, [hasRules, day, data.epoch])
+  useEffect(() => {
+    if (hasRules && browse) void editor.expand(browse)
+  }, [hasRules, browse])
+
   const go = (n: number, d = '', detail = false, group = '전체') => {
     if (busy || draft) return
     if (editor.get().stage !== 'saved' && page === 3 && n !== 3) {
@@ -210,8 +235,8 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
     .sort(
       (a, b) => Number(a.status === 'done') - Number(b.status === 'done') || order(a).localeCompare(order(b)),
     )
-  const planned = new Set(events.map((e) => e.link))
-  const inbox = tasks.filter((i) => !i.start && !planned.has(i.id) && i.status === 'open')
+  const plannedIds = new Set(events.map((e) => e.link))
+  const inbox = tasks.filter((i) => !i.start && !plannedIds.has(i.id) && i.status === 'open')
   const late = (i: Item) =>
     !!i.start && i.status === 'open' && i.start < (i.start.length === 10 ? today : current)
   const overdue = tasks.filter(late).filter((i) => !due.includes(i))
@@ -415,6 +440,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                   {i.category || (!i.fixed && '일반 일정')}
                   {i.location && ' · ' + i.location}
                   {i.link && <Link2 size={14} />}
+                  {data.occurrences[i.id] && <span>반복</span>}
                   {i.remind !== null && <Bell size={13} />}
                   {active(i) && <em>현재 일정</em>}
                   {clash && <em className="clash">겹침</em>}
@@ -619,7 +645,8 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
           </button>
         </div>
         <nav>
-          {pages.map((name, n) => {
+          {[0, 7, 1, 2, 3, 4, 5, 6].map((n) => {
+            const name = pages[n]
             const Icon = icons[n]
             return (
               <button
@@ -627,7 +654,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                 aria-label={name}
                 title={name}
                 aria-current={page === n ? 'page' : undefined}
-                onClick={() => go(n)}
+                onClick={() => go(n, n === 7 || n === 1 ? day : '')}
               >
                 <Icon />
                 <span>{name}</span>
@@ -650,7 +677,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                   (visible.some((i) => onDay(i, d)) ? 'marked' : '')
                 }
                 title={d}
-                onClick={() => go(0, d)}
+                onClick={() => (page === 7 ? move(d) : go(0, d))}
               >
                 {Number(d.slice(-2))}
               </button>
@@ -678,7 +705,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
         <div className="inside">
           <header className="title">
             <div className="row">
-              <h1>{heading}</h1>
+              <h1>{page === 7 ? (daily ? '일간 시간표' : '주간 시간표') : heading}</h1>
               {page < 2 && arrows(false)}
             </div>
             <div className="row">
@@ -713,6 +740,20 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                 </div>
               ))}
             </div>
+          )}
+          {page === 7 && (
+            <Timetable
+              data={data}
+              db={db}
+              day={day}
+              now={now}
+              daily={daily}
+              setDaily={setDaily}
+              move={move}
+              show={show}
+              busy={busy}
+              setDisplay={(v) => display(data, v)}
+            />
           )}
           {page === 0 && agenda}
           {page === 1 && (
@@ -780,9 +821,10 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
           {page === 4 && (
             <>
               <h2>최근 삭제한 항목</h2>
-              {!data.items.some((e) => e.value.deleted) && empty('휴지통이 비어 있습니다.')}
+              {!data.items.some((e) => e.value.deleted && data.occurrences[e.value.id]?.mode !== 'retired') &&
+                empty('휴지통이 비어 있습니다.')}
               {data.items
-                .filter((e) => e.value.deleted)
+                .filter((e) => e.value.deleted && data.occurrences[e.value.id]?.mode !== 'retired')
                 .map(({ value: i }) => (
                   <div className="backup" key={i.id}>
                     <div>
@@ -806,6 +848,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
       {draft && (
         <Composer
           draft={draft}
+          data={data}
           day={day}
           busy={busy}
           db={db}

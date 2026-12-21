@@ -1,9 +1,12 @@
-import type { Display, Entry } from './plan'
+import type { Display, Entry, Slot, Movement, Preview } from './plan'
 export type Preferences = { theme: 'light' | 'dark'; close_action: 'tray' | 'exit'; revision: number }
 export type Snapshot = {
   serial: number
   display: Display
   items: Entry[]
+  occurrences: Record<string, Slot>
+  history: Record<string, Movement[]>
+  undo: string
   epoch: string
   path: string
   profile: 'dev' | 'test' | 'user'
@@ -274,7 +277,19 @@ class Editor {
       }
     }
   }
-  update = async (path: 'item' | 'display' | 'link', payload: object) => {
+  preview = (payload: object) => api<Preview[]>('batch', { ...payload, preview: true })
+  expand = async (center: string) => {
+    try {
+      const data = await api<Snapshot>('range', { center })
+      if (data.serial !== this.model.data?.serial || data.epoch !== this.model.data?.epoch) {
+        this.bus.postMessage('changed')
+        await this.refresh()
+      }
+    } catch {
+      this.report('이 기간의 반복 일정을 불러올 수 없습니다. 날짜를 다시 선택하세요.')
+    }
+  }
+  update = async (path: 'item' | 'display' | 'link' | 'batch', payload: object) => {
     if (this.model.busy || this.model.locked) return '앞선 저장이 끝나면 다시 시도하세요.'
     this.set({ busy: true, error: '', message: '' })
     ++this.refreshId

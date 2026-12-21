@@ -1,0 +1,583 @@
+.timetable {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 142px);
+  min-height: 430px;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+}
+.inside:has(.timetable) {
+  padding-bottom: 14px;
+  max-width: 1680px;
+}
+.inside:has(.timetable) .title {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.scheduleTools,
+.timeActions,
+.looseRow,
+.batchOptions,
+.duration {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scheduleTools b {
+  color: var(--ink);
+  font-size: 1.19em;
+  letter-spacing: -0.03em;
+}
+.scheduleTools .row {
+  gap: 9px;
+}
+.scheduleTools .nowBtn,
+.undoBtn {
+  margin-left: 8px;
+  font-size: 0.94em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.zoom {
+  display: flex;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 2px;
+}
+.zoom button {
+  padding: 7px 9px;
+}
+.looseRow {
+  border-block: 1px solid var(--line);
+  padding: 9px 0;
+  font-size: 0.92em;
+}
+.looseList {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  min-width: 110px;
+}
+.looseList > * {
+  flex: none;
+}
+.loose {
+  font-weight: 550;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  touch-action: none;
+  cursor: grab;
+  padding: 7px 10px 7px 6px;
+  gap: 6px;
+}
+.loose span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 210px;
+  white-space: nowrap;
+}
+.loose svg {
+  color: var(--muted);
+}
+.loose small {
+  color: var(--accent);
+  font-size: 0.9em;
+}
+.trayToggle {
+  padding-inline: 3px;
+  color: var(--dim);
+}
+.trayToggle[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.shiftBtn {
+  margin-left: auto;
+  min-height: 35px;
+  color: var(--accent);
+  background: var(--tint);
+  border: none;
+}
+.timeScroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  overscroll-behavior: contain;
+}
+.daysHeader,
+.timeBoard {
+  display: grid;
+  grid-template-rows: 100%;
+  position: relative;
+}
+.daysHeader {
+  grid-template-rows: auto;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.daysHeader > small {
+  display: grid;
+  place-items: center;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+.dayHead {
+  position: relative;
+  padding: 1px 3px 6px;
+  min-width: 0;
+  text-align: center;
+}
+.dayHead button:first-child {
+  font-size: 0.94em;
+  font-weight: 550;
+  gap: 6px;
+  padding: 3px 8px;
+}
+.dayHead button:nth-child(2) {
+  color: var(--muted);
+  position: absolute;
+  right: 3px;
+  top: 5px;
+  padding: 5px;
+}
+.dayHead b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  min-width: 27px;
+  height: 27px;
+}
+.dayHead .chip {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin-top: 3px;
+}
+.currentDay {
+  background: color-mix(in srgb, var(--tint) 34%, var(--bg));
+}
+.ticks {
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+  z-index: 5;
+}
+.ticks span {
+  position: absolute;
+  left: 3px;
+  color: var(--dim);
+  font-size: 12px;
+  transform: translateY(-50%);
+}
+.ticks span:first-child {
+  transform: translateY(0);
+}
+.lane {
+  position: relative;
+  min-width: 0;
+  cursor: crosshair;
+  touch-action: none;
+  border-left: 1px solid var(--line);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(50% - 1px),
+    var(--sub) calc(50% - 1px),
+    var(--sub) 50%,
+    transparent 50%,
+    transparent calc(100% - 1px),
+    var(--line) calc(100% - 1px)
+  );
+  background-size: 100% var(--hour);
+}
+.lane:last-child {
+  border-right: 1px solid var(--line);
+}
+.lane:hover {
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(25% - 1px),
+      var(--sub) calc(25% - 1px),
+      var(--sub) 25%
+    ),
+    linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) calc(100% - 1px));
+}
+.tile {
+  position: absolute;
+  min-width: 0;
+  padding: 0 2px;
+  touch-action: none;
+  user-select: none;
+}
+.tileBody {
+  background: var(--tone);
+  color: var(--text);
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  border-left: 3px solid var(--dot);
+  padding: 4px 5px 2px;
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+  position: relative;
+}
+.dark .tileBody {
+  background: var(--night);
+  color: var(--soft);
+}
+.tileBody strong,
+.tileBody span,
+.tileBody small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.38;
+  pointer-events: none;
+}
+.tileBody strong {
+  font-size: 0.89em;
+  font-weight: 650;
+}
+.tileBody strong svg {
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+.tileBody span,
+.tileBody small {
+  font-size: 0.75em;
+  color: inherit;
+  opacity: 0.94;
+}
+.tileBody small {
+  margin-top: 3px;
+}
+.tile.short .tileBody {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+.tile.short strong {
+  font-size: 0.83em;
+  min-width: 0;
+}
+.tile.short span {
+  min-width: 0;
+  flex: none;
+}
+.tile.locked .tileBody {
+  cursor: pointer;
+}
+.tile.completed strong {
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+.tile.pastDue .tileBody {
+  box-shadow: inset 0 0 0 1px var(--warning);
+}
+.tileBody:hover,
+.tile:has(.sizeGrip:hover) .tileBody {
+  box-shadow: inset 0 0 0 1px var(--dot);
+}
+.tile:focus-within {
+  z-index: 4;
+}
+.sizeGrip {
+  position: absolute;
+  bottom: 0;
+  left: 15%;
+  right: 15%;
+  height: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.tile:hover .sizeGrip:after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 38%;
+  right: 38%;
+  height: 2px;
+  background: var(--dot);
+  border-radius: 2px;
+}
+.nowLine {
+  position: absolute;
+  z-index: 3;
+  left: -1px;
+  right: 0;
+  background: #d75d41;
+  height: 2px;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px #fff5;
+}
+.nowBadge {
+  position: absolute;
+  right: 3px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  line-height: 18px;
+  color: white;
+  font-weight: 650;
+  background: #b6432c;
+  border-radius: 5px 0 0 5px;
+  padding: 0 4px;
+}
+.nowLine::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d75d41;
+}
+.currentDay .tileBody > * {
+  position: relative;
+  z-index: 4;
+  background: inherit;
+  width: fit-content;
+  max-width: 100%;
+  opacity: 1;
+}
+.ghost {
+  position: absolute;
+  inset-inline: 1px;
+  z-index: 6;
+  pointer-events: none;
+  border: 2px dashed var(--solid);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tint) 88%, transparent);
+  padding: 1px;
+}
+.ghost b {
+  display: block;
+  position: sticky;
+  top: 46px;
+  line-height: 1.4;
+  color: white;
+  background: var(--solid);
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 3px 4px;
+}
+.ghost.conflicted {
+  border-color: var(--warning);
+}
+.ghost.conflicted b {
+  background: #a34534;
+}
+.timeActions {
+  font-size: 0.91em;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+.timeActions small {
+  font-size: 0.93em;
+}
+.actions {
+  width: min(610px, 94vw);
+  max-height: 90dvh;
+  scrollbar-width: thin;
+}
+.actions > header {
+  margin-bottom: 15px;
+}
+.actions .fields label {
+  display: grid;
+  gap: 6px;
+}
+.actions .pickList {
+  margin: 14px 0;
+  max-height: 23vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.pickList label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--sub);
+  padding: 9px 2px;
+}
+.pickList label:has(:disabled) {
+  color: var(--muted);
+}
+.pickList small {
+  white-space: nowrap;
+}
+.pickList span {
+  flex: 1;
+  font-size: 0.95em;
+}
+.batchOptions {
+  justify-content: space-between;
+}
+.batchOptions input {
+  width: 86px;
+}
+.preview {
+  margin-top: 16px;
+  padding: 15px;
+  background: var(--rail);
+  border-radius: 10px;
+}
+.previewRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.92em;
+  padding-top: 9px;
+}
+.previewRow div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.93em;
+}
+.previewRow small {
+  grid-column: 1/-1;
+}
+.preview .warning {
+  font-size: 0.93em;
+}
+.repeatBox,
+.allocation,
+.trail {
+  background: var(--rail);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.repeatBox .toggle {
+  border: 1px solid var(--line);
+}
+.repeatBox .toggle button {
+  flex: 1;
+}
+.weekPicks {
+  display: flex;
+  justify-content: space-around;
+}
+.weekPicks button {
+  border-radius: 50%;
+  width: 33px;
+  height: 33px;
+}
+.weekPicks button[aria-pressed='true'],
+.duration button[aria-pressed='true'] {
+  background: var(--solid);
+  color: white;
+}
+.duration {
+  font-size: 0.9em;
+}
+.duration button {
+  background: var(--rail);
+  padding: 5px 10px;
+}
+.duration span {
+  margin-right: auto;
+}
+.allocation progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--solid);
+}
+.trail {
+  display: block;
+  font-size: 0.94em;
+  margin-top: 8px;
+}
+.trail summary {
+  cursor: pointer;
+}
+.trail small {
+  display: block;
+}
+.composer footer {
+  flex-wrap: wrap;
+}
+@media (max-width: 1100px) {
+  .timetable {
+    gap: 8px;
+  }
+  .scheduleTools .row {
+    gap: 6px;
+  }
+  .timeActions .row {
+    gap: 4px;
+  }
+  .timeActions {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .timetable {
+    height: calc(100dvh - 106px);
+    min-height: 370px;
+  }
+  .scheduleTools {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .scheduleTools .toggle button,
+  .zoom button {
+    padding: 5px 7px;
+  }
+  .scheduleTools .dateNav button {
+    padding: 4px;
+  }
+  .scheduleTools .nowBtn {
+    margin-left: 1px;
+    gap: 3px;
+  }
+  .looseRow {
+    gap: 5px;
+    padding: 6px 0;
+  }
+  .loose span {
+    max-width: 131px;
+  }
+  .shiftBtn {
+    padding: 0 8px;
+  }
+  .timeActions {
+    gap: 3px;
+  }
+  .previewRow {
+    grid-template-columns: 1fr;
+  }
+  .undoBtn {
+    margin-left: 0;
+  }
+  .timeActions button {
+    padding: 4px;
+  }
+  .actions .toggle button {
+    padding-inline: 9px;
+  }
+}

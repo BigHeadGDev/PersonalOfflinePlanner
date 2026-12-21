@@ -2,7 +2,16 @@ export const kinds = { task: '할 일', event: '일정', note: '메모' }
 export const statuses = { open: '진행 중', done: '완료', hold: '보류', cancel: '취소', archive: '보관' }
 export const colors = { green: '녹색', blue: '청색', purple: '보라', gold: '황토', red: '적갈색' }
 export type Kind = keyof typeof kinds
-export type Display = { size: number; system: boolean; collapsed: boolean; compact: boolean }
+export type Display = {
+  trayHidden: boolean
+  hourHeight: number
+  firstHour: number
+  lastHour: number
+  size: number
+  system: boolean
+  collapsed: boolean
+  compact: boolean
+}
 export type Item = {
   id: string
   kind: Kind
@@ -14,6 +23,7 @@ export type Item = {
   start: string
   end: string
   allDay: boolean
+  parked: boolean
   fixed: boolean
   pin: boolean
   color: keyof typeof colors
@@ -77,6 +87,7 @@ export function blank(kind: Kind, day: string, task?: Item): Entry {
       end: kind === 'event' ? dateKey(end) + 'T' + clock(end) : '',
       allDay: false,
       fixed: false,
+      parked: false,
       pin: false,
       color: 'green',
       location: '',
@@ -112,7 +123,7 @@ export function catalog(items: Entry[]) {
   const byId = new Map(items.map((e) => [e.value.id, e]))
   const parent = (i: Item) => byId.get(i.link)?.value
   const source = (i: Item) => (i.kind === 'event' && parent(i) && !parent(i)!.deleted ? parent(i)! : i)
-  const active = items.map((e) => e.value).filter((i) => !i.deleted)
+  const active = items.map((e) => e.value).filter((i) => !i.deleted && !i.parked)
   const visible = active.filter((i) => !['cancel', 'archive'].includes(source(i).status))
   const tasks = active.filter((i) => i.kind === 'task')
   const events = visible.filter((i) => i.kind === 'event').sort((a, b) => a.start.localeCompare(b.start))
@@ -120,4 +131,34 @@ export function catalog(items: Entry[]) {
   const label = (i: Item) => source(i).title
   return { byId, parent, source, active, visible, tasks, events, notes, label }
 }
+export type Pattern = { weekdays: number[]; until: string }
+export type Slot = {
+  series: string
+  original: string
+  mode: 'normal' | 'exception' | 'retired'
+  pattern: Pattern
+}
+export type Movement = { seq: number; stamp: string; reason: string; start: string; end: string }
+export type Preview = {
+  title: string
+  before: string
+  end: string
+  after: string
+  finish: string
+  overlaps: string[]
+  late: boolean
+}
+
+// Local wall-clock arithmetic without DST offsets. These are planned minutes only.
+const wall = (s: string) => Date.parse(s + 'Z')
+export const lengthOf = (i: Item) => (i.allDay ? 0 : (wall(i.end) - wall(i.start)) / 60000)
+export const plus = (text: string, minutes: number) =>
+  new Date(wall(text) + minutes * 60000).toISOString().slice(0, 16)
+export const planned = (events: Item[], id: string, exclude = '') =>
+  events
+    .filter((e) => e.link === id && e.id !== exclude && !e.allDay)
+    .reduce((sum, e) => sum + lengthOf(e), 0)
+export const exceeds = (i: Item, task?: Item) =>
+  !!task?.start && i.end > (task.start.length === 10 ? task.start + 'T23:59' : task.start)
+export const monday = (d: string) => shift(d, -((local(d).getDay() + 6) % 7))
 export type Catalog = ReturnType<typeof catalog>
