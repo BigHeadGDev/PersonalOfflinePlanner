@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 from pydantic import Field, model_validator
 from .planner import Item, Model
+from . import study
 
 TABLES = {
     "focus_state": """CREATE TABLE focus_state (
@@ -47,6 +48,15 @@ class Span(Model):
 
 
 class Record(Model):
+    studyId: str = ""
+    subjectId: str = ""
+    activityId: str = ""
+    studyName: str = Field(default="", max_length=250)
+    studyCredit: bool = False
+    review: bool = False
+    ranges: list[list[int]] = Field(default_factory=list, max_length=250)
+    position: int = Field(default=0, ge=0, le=99999999)
+    resumeAt: int = Field(default=0, ge=0, le=99999999)
     id: str
     title: str = Field(min_length=1, max_length=500)
     task: str = ""
@@ -66,6 +76,9 @@ class Record(Model):
     @model_validator(mode="after")
     def valid(self):
         UUID(self.id)
+        for a, b in self.ranges:
+            if not 1 <= a <= b <= 99999999:
+                raise ValueError()
         if not self.title.strip() or not self.spans:
             raise ValueError()
         for a, b in zip(self.spans, self.spans[1:]):
@@ -91,6 +104,7 @@ class State(Model):
 
 
 class Command(Model):
+    studyId: str | None = None
     action: Literal[
         "options",
         "start",
@@ -174,7 +188,7 @@ def blank_span(at):
     return Span(start=at[0], ms=0, offset=at[3])
 
 
-def begin(db, opt, target, at, number=1):
+def begin(db, opt, target, at, number=1, studyId=None):
     i = lookup(db, target) if target else None
     block = i if i and i.kind == "event" else None
     task = lookup(db, i.link) if block and i.link else i if i and i.kind == "task" else None
@@ -193,6 +207,22 @@ def begin(db, opt, target, at, number=1):
         unit=task.unit if task else "",
         spans=[blank_span(at)],
     )
+    directory = study.load(db)
+    if (
+        opt.mode != "countdown"
+        and not db.execute("SELECT json_extract(body,'$.studyHidden') FROM display").fetchone()[0]
+    ):
+        key = (
+            studyId
+            if studyId is not None
+            else ((block and block.studyId) or (source and source.studyId) or "")
+        )
+        path = directory.chain(key)
+        if path and not any(i.archived for i in path):
+            r.studyId = key
+            if not source:
+                r.title = path[-1].name
+    study.bind(directory, r)
     return Session(record=r, phase="running", number=number, limit=timer_limit(opt))
 
 
@@ -221,7 +251,7 @@ def save_record(db, r):
 
 def following(db, opt, previous, at):
     r = previous.record
-    new = begin(db, opt, r.block or r.task, at, number=previous.number + 1)
+    new = begin(db, opt, r.block or r.task, at, number=previous.number + 1, studyId=r.studyId)
     if not r.task and not r.block:
         new.record.title = r.title
         new.record.category = r.category
@@ -249,7 +279,7 @@ def apply(db, state, command, at, conflict):
             raise conflict()
         state.options = c.options
     elif op == "start" and not s:
-        state.session = begin(db, opt, c.target, at)
+        state.session = begin(db, opt, c.target, at, studyId=c.studyId)
     elif op in ("edit", "delete", "restore") and not s and r:
         row = db.execute("SELECT body FROM focus_record WHERE id=?", (r.id,)).fetchone()
         prev = Record.model_validate_json(row[0]) if row else None
@@ -260,6 +290,7 @@ def apply(db, state, command, at, conflict):
                 or (not prev and r.mode != "manual")
             ):
                 raise conflict()
+            study.bind(study.load(db), r, prev)
         else:
             if not prev or prev.deleted != (op == "restore"):
                 raise conflict()
@@ -298,6 +329,7 @@ def apply(db, state, command, at, conflict):
     elif op == "save" and s.phase in ("finish", "recovery") and r:
         if r.id != s.record.id or r.mode != s.record.mode or r.deleted:
             raise conflict()
+        study.bind(study.load(db), r, s.record)
         r.pauses = s.record.pauses
         save_record(db, r)
         if c.rest and r.mode == "pomodoro":

@@ -28,6 +28,7 @@ class Model(BaseModel):
 
 
 class Display(Model):
+    studyHidden: bool = False
     system: bool = False
     collapsed: bool = False
     compact: bool = False
@@ -58,6 +59,7 @@ def minute(text):
 
 
 class Item(Model):
+    studyId: str = ""
     id: str
     kind: Literal["task", "event", "note"]
     title: str = Field(min_length=1, max_length=500)
