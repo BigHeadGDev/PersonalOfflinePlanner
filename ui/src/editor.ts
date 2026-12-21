@@ -2,6 +2,7 @@ import type { Display, Entry, Slot, Movement, Preview } from './plan'
 export type Preferences = { theme: 'light' | 'dark'; close_action: 'tray' | 'exit'; revision: number }
 import type { Focus, Log } from './time'
 export type Snapshot = {
+  study: import('./study').Library
   focus: Focus
   records: Log[]
   serial: number
@@ -302,7 +303,7 @@ class Editor {
       this.report('이 기간의 반복 일정을 불러올 수 없습니다. 날짜를 다시 선택하세요.')
     }
   }
-  update = async (path: 'focus' | 'item' | 'display' | 'link' | 'batch', payload: object) => {
+  update = async (path: 'study' | 'focus' | 'item' | 'display' | 'link' | 'batch', payload: object) => {
     if (this.model.busy || this.model.locked) return '앞선 저장이 끝나면 다시 시도하세요.'
     this.set({ busy: true, error: '', message: '' })
     ++this.refreshId
@@ -323,7 +324,9 @@ class Editor {
       return e instanceof Failed && e.status === 409
         ? '변경 충돌이 있습니다. 최신본과 비교한 뒤 다시 저장하세요.'
         : e instanceof Failed && e.status === 422
-          ? '날짜, 시각, 링크 또는 입력 길이를 확인하세요.'
+          ? path === 'study'
+            ? '사용한 교재의 단위, 완료 범위와 전체 분량을 확인하세요.'
+            : '날짜, 시각, 링크 또는 입력 길이를 확인하세요.'
           : '처리 결과를 확인하지 못했습니다. 폴더 권한을 확인하고 다시 시도하세요.'
     } finally {
       this.set({ busy: false })

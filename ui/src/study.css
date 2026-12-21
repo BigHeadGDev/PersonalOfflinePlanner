@@ -1,0 +1,365 @@
+.studyPage {
+  max-width: 1040px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  overflow-wrap: anywhere;
+}
+.studyPage h2,
+.continueStudy h3,
+.bookName b,
+.studyBar,
+.studyActions,
+.weekButtons,
+.bookColors,
+.rangeLine,
+.nodeList span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+.studyPage h2 {
+  font-size: 1.16em;
+  flex-wrap: wrap;
+}
+.studyBar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.studyActions,
+.bookColors {
+  flex-wrap: wrap;
+}
+.studyPage small,
+.continueStudy small,
+.bookColors span {
+  color: var(--dim);
+  font-size: 0.88em;
+  font-weight: 400;
+}
+.studyPage h2 small {
+  font-size: 0.76em;
+}
+.studyPage .button,
+.continueStudy .button {
+  padding: 0 12px;
+  font-size: 0.91em;
+}
+.studyPage:first-child {
+  padding-top: 2px;
+}
+.subjectList > .studyBar {
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.studyPage h2 i,
+.nodeList i {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+.studyPage .editNode,
+.weekButtons button {
+  color: var(--dim);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.studyPage .editNode:hover,
+.weekButtons button:hover,
+.studyHistory button:hover,
+.bookName:hover {
+  color: var(--accent);
+  background: var(--rail);
+}
+.bookRow,
+.goalRow,
+.studyHistory button,
+.bookNumbers,
+.continueStudy > div {
+  display: grid;
+  gap: 18px;
+  align-items: center;
+  width: 100%;
+  padding: 16px 4px;
+  border-bottom: 1px solid var(--sub);
+  text-align: left;
+}
+.bookRow {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+}
+.bookIcon {
+  background: color-mix(in srgb, currentColor 13%, var(--panel));
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 42px;
+  border-radius: 9px;
+}
+.dark .bookIcon svg,
+.dark .studyMeter i,
+.dark .studyPage h2 i,
+.dark .nodeList i {
+  filter: brightness(1.42);
+}
+.bookIcon svg {
+  filter: contrast(1.1);
+}
+.bookName {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  padding: 3px;
+}
+.bookName svg,
+.studyActions svg {
+  flex: none;
+}
+.bookRow small,
+.studyHistory small,
+.goalRow small,
+.continueStudy small {
+  display: block;
+  margin-top: 4px;
+}
+.studyMeter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.studyMeter > div {
+  height: 8px;
+  background: var(--line);
+  border-radius: 10px;
+  flex: 1;
+  overflow: hidden;
+}
+.studyMeter i {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+}
+.studyMeter b {
+  font-size: 0.95em;
+  text-align: right;
+  min-width: 40px;
+}
+.studyStart.button {
+  background: var(--rail);
+  color: var(--accent);
+  border-color: var(--line);
+}
+.studyStart.button:hover {
+  background: var(--accent);
+  color: var(--panel);
+}
+.studyHistory h2 {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 12px;
+}
+.studyHistory button {
+  grid-template-columns: 100px minmax(0, 1fr) minmax(0, 0.55fr) auto 18px;
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.studyHistory button > b,
+.bookNumbers strong,
+.goalRow > b,
+.targetValue {
+  color: var(--accent);
+}
+.bookDetails {
+  background: var(--rail);
+  padding: 22px 26px;
+  border-radius: 12px;
+}
+.bookDetails h2 {
+  margin: 9px 0 18px;
+  font-size: 1.36em;
+}
+.bookNumbers {
+  grid-template-columns: repeat(4, 1fr);
+  padding: 20px 0;
+}
+.bookNumbers strong {
+  font-size: 1.25em;
+  display: block;
+  margin-top: 5px;
+}
+.weekStudy {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.goalRow {
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr) 0.55fr auto;
+  padding: 24px 0;
+}
+.weekStudy > small {
+  margin-top: 10px;
+}
+.weekButtons {
+  font-variant-numeric: tabular-nums;
+}
+.targetValue {
+  align-self: end;
+  padding: 10px;
+}
+.studyEmpty {
+  text-align: center;
+  color: var(--dim);
+  padding: 60px 12px;
+  background: var(--rail);
+  border-radius: 10px;
+}
+.studyEmpty h2 {
+  justify-content: center;
+  margin-top: 16px;
+  color: var(--ink);
+}
+.nodeList h3 {
+  font-size: 1em;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 4px;
+  padding-bottom: 10px;
+}
+.nodeList .studyBar {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--sub);
+}
+.nodeList .studyBar > span {
+  flex: 1;
+}
+.bookColors {
+  gap: 12px;
+}
+.bookColors button {
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+}
+.bookColors button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.bookColors input[type='color'] {
+  padding: 2px;
+  width: 43px;
+  height: 30px;
+}
+.studyPicker {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.rangeEntry {
+  display: grid;
+  gap: 9px;
+  padding: 12px 15px;
+  background: var(--rail);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.rangeEntry small {
+  font-size: 0.83em;
+}
+.rangeLine {
+  align-items: end;
+}
+.rangeLine label {
+  flex: 1;
+}
+.continueStudy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.continueStudy > div {
+  grid-template-columns: auto 1fr auto;
+  gap: 9px;
+  padding: 10px 0;
+}
+.continueStudy .bookIcon {
+  width: 30px;
+  height: 35px;
+}
+.continueStudy .button {
+  padding: 0 9px;
+}
+.continueStudy h3 {
+  font-size: 1em;
+  margin: 0 0 8px;
+}
+.continueStudy b {
+  font-size: 0.93em;
+}
+.continueStudy small {
+  font-size: 0.82em;
+}
+@media (max-width: 950px) {
+  .bookRow,
+  .goalRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .bookRow > div:nth-child(2),
+  .goalRow > div:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .bookRow .studyActions,
+  .goalRow button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .goalRow > b {
+    grid-column: 1/-1;
+  }
+  .bookNumbers {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .studyHistory button {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+  .studyHistory button > small,
+  .studyHistory button > span:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .studyPage .studyBar {
+    gap: 7px;
+  }
+  .studyPage .toggle button {
+    font-size: 0.88em;
+    padding: 7px 10px;
+  }
+  .bookDetails {
+    padding: 16px;
+  }
+}
+@media (max-width: 810px) {
+  .today .continueStudy {
+    order: -1;
+  }
+}
+@media (max-width: 580px) {
+  .bookRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bookRow .studyActions {
+    grid-column: 1;
+    grid-row: 3;
+    justify-content: end;
+  }
+}

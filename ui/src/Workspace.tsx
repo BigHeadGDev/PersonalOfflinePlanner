@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import {
+  BookOpen,
   CalendarRange,
   Sun,
   Moon,
@@ -27,6 +28,8 @@ import {
 } from 'lucide-react'
 import { Play, Timer, ChartNoAxesColumn } from 'lucide-react'
 import { QuickTimer, Progress, Records, Studio, startFocus, Result, useFocusKeys, ClockFace } from './Focus'
+import { Study, Continuation } from './StudyPage'
+import { studyTime } from './study'
 import { actual, duration } from './time'
 import { Brand } from './identity'
 import { editor, type Snapshot } from './editor'
@@ -63,6 +66,7 @@ const pages = [
   '주간 시간표',
   '집중 타이머',
   '실제 기록',
+  '공부 관리',
 ] as const
 const icons = [
   Sun,
@@ -75,6 +79,7 @@ const icons = [
   CalendarRange,
   Timer,
   ChartNoAxesColumn,
+  BookOpen,
 ]
 const weekdays = Array.from('월화수목금토일')
 const monthName = (day: string) => day.slice(0, 4) + '년 ' + Number(day.slice(5, 7)) + '월'
@@ -134,6 +139,9 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
       entry.value.end = plus(entry.value.start, Math.max(15, task.estimate - planned(events, task.id)))
     show(entry)
   }
+  useEffect(() => {
+    if (page === 10 && data.display.studyHidden) setPage(0)
+  }, [page, data.display.studyHidden])
   const hasRules = Object.keys(data.occurrences).length > 0
   useEffect(() => {
     if (hasRules) void editor.expand(day)
@@ -522,7 +530,8 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
           )}
           <div className="right">
             <button className="small" onClick={() => go(9, day)}>
-              오늘 순공 {duration(actual(data.records, day))}
+              오늘 집중 {duration(actual(data.records, day))}
+              {!prefs.studyHidden && ' · 순공 ' + duration(studyTime(data.records, day))}
             </button>
             {status}
           </div>
@@ -532,6 +541,9 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
         {timeline}
         <div className="side">
           {page === 0 && <QuickTimer data={data} open={() => go(8)} />}
+          {page === 0 && day === today && !prefs.studyHidden && (
+            <Continuation data={data} db={db} open={() => go(8)} />
+          )}
           {pins.length > 0 && page === 0 && (
             <div>
               {pins.map((i) => (
@@ -662,7 +674,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
           </button>
         </div>
         <nav>
-          {[0, 7, 1, 2, 8, 3, 9, 4, 5, 6].map((n) => {
+          {[0, 7, 1, 2, 8, ...(prefs.studyHidden ? [] : [10]), 3, 9, 4, 5, 6].map((n) => {
             const name = pages[n]
             const Icon = icons[n]
             return (
@@ -861,6 +873,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
             </>
           )}
           {page === 8 && <Studio data={data} db={db} memo={() => create('note')} />}
+          {page === 10 && !prefs.studyHidden && <Study data={data} db={db} open={() => go(8)} />}
           {page === 9 && <Records data={data} db={db} day={day} move={move} />}
           {page === 5 && backups}
           {page === 6 && settings}

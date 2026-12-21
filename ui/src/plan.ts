@@ -3,6 +3,7 @@ export const statuses = { open: '진행 중', done: '완료', hold: '보류', ca
 export const colors = { green: '녹색', blue: '청색', purple: '보라', gold: '황토', red: '적갈색' }
 export type Kind = keyof typeof kinds
 export type Display = {
+  studyHidden: boolean
   trayHidden: boolean
   hourHeight: number
   firstHour: number
@@ -17,6 +18,7 @@ export type Item = {
   kind: Kind
   title: string
   body: string
+  studyId: string
   category: string
   status: keyof typeof statuses
   deleted: boolean
@@ -82,6 +84,7 @@ export function blank(kind: Kind, day: string, task?: Item): Entry {
       kind,
       title: task?.title || '',
       body: '',
+      studyId: '',
       category: task?.category || '',
       status: 'open',
       deleted: false,

@@ -20,6 +20,15 @@ export type Log = {
   mode: Options['mode'] | 'manual'
   spans: Span[]
   pauses: Span[]
+  studyId: string
+  subjectId: string
+  activityId: string
+  studyCredit: boolean
+  studyName: string
+  ranges: number[][]
+  review: boolean
+  position: number
+  resumeAt: number
   category: string
   restMs: number
   quantity: number
@@ -53,7 +62,7 @@ export const phases = {
   restPaused: '휴식 정지',
   ready: '다음 세트',
 }
-export const units = ['문제', '페이지', '강의', '단어', '개']
+export const units = ['문제', '페이지', '쪽', '강의', '단원', '단어', '개']
 export const total = (spans: Span[]) => spans.reduce((n, s) => n + s.ms, 0)
 export function duration(ms: number) {
   const m = Math.floor(ms / 60000),
@@ -110,6 +119,15 @@ export function manual(day: string): Log {
     memo: '',
     nextAuto: false,
     next: '',
+    studyId: '',
+    subjectId: '',
+    activityId: '',
+    studyCredit: false,
+    studyName: '',
+    ranges: [],
+    review: false,
+    position: 0,
+    resumeAt: 0,
     category: '',
     spans: [{ start: a.valueOf(), ms: 1500000, offset: -a.getTimezoneOffset() }],
     pauses: [],

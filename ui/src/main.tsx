@@ -263,6 +263,19 @@ function Settings({ data }: { data: Snapshot }) {
       <h2>앱 환경</h2>
       <div className="setting">
         <div>
+          <h3>공부 관리</h3>
+          <p>숨겨도 기존 과목, 교재와 공부 기록은 유지됩니다.</p>
+        </div>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => display(data, { studyHidden: !data.display.studyHidden })}
+        >
+          {data.display.studyHidden ? '공부 관리 표시' : '공부 관리 숨기기'}
+        </button>
+      </div>
+      <div className="setting">
+        <div>
           <h3>화면 테마</h3>
           <p>메인 창과 미니 창에 함께 적용됩니다.</p>
         </div>

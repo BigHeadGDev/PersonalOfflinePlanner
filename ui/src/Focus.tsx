@@ -43,6 +43,8 @@ import {
   suggestion,
   type Span,
 } from './time'
+import { StudyPicker, RangeFields } from './StudyFields'
+import { linked, active, studyTime, rangeText, parseRanges } from './study'
 import './focus.css'
 
 type Props = { data: Snapshot }
@@ -58,7 +60,7 @@ export async function control(action: string, fields: object = {}, base = editor
   if (error && !quiet) editor.report(error)
   return error
 }
-export const startFocus = (target = '') => control('start', { target })
+export const startFocus = (target = '', studyId?: string) => control('start', { target, studyId })
 const finish = async () => {
   if (!(await control('finish')) && mini) await editor.command('main')
 }
@@ -131,6 +133,7 @@ export function ClockFace({ focus: f, ring = false }: { focus: Focus; ring?: boo
 function modeLabel(f: Focus) {
   const s = f.session
   const n = s?.number ?? 1
+  if (f.options.mode === 'watch' && !s?.record.studyCredit) return '스톱워치'
   if (f.options.mode !== 'pomodoro') return modes[f.options.mode]
   if (isRest(f) && s?.phase !== 'ready')
     return (n % f.options.every ? '짧은 휴식' : '긴 휴식') + ' · ' + n + '세트'
@@ -142,7 +145,7 @@ const phaseName = (f: Focus) =>
       ? '카운트다운 중'
       : phases[f.session.phase]
     : '시작 전'
-export function useFocusKeys(data: Snapshot, target = '', enabled = true) {
+export function useFocusKeys(data: Snapshot, target = '', enabled = true, studyId?: string) {
   useEffect(() => {
     if (!enabled) return
     const key = (e: KeyboardEvent) => {
@@ -161,7 +164,7 @@ export function useFocusKeys(data: Snapshot, target = '', enabled = true) {
       const k = e.key.toLowerCase()
       if (k === 'f' && !p) {
         e.preventDefault()
-        void startFocus(target)
+        void startFocus(target, studyId)
       } else if (k === 'p' && p && ['running', 'rest', 'paused', 'restPaused'].includes(p)) {
         e.preventDefault()
         void control(p === 'running' || p === 'rest' ? 'pause' : 'resume')
@@ -172,16 +175,16 @@ export function useFocusKeys(data: Snapshot, target = '', enabled = true) {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [data.focus, target, enabled])
+  }, [data.focus, target, enabled, studyId])
 }
-function Controls({ data, target = '' }: Props & { target?: string }) {
+function Controls({ data, target = '', studyId }: Props & { target?: string; studyId?: string }) {
   const s = data.focus.session
   const p = s?.phase
   const paused = p === 'paused' || p === 'restPaused'
   const rest = isRest(data.focus)
   if (!s)
     return (
-      <button className="button primary" onClick={() => startFocus(target)}>
+      <button className="button primary" onClick={() => startFocus(target, studyId)}>
         <Play size={16} fill="currentColor" />
         {target ? '집중 시작' : '바로 집중'}
       </button>
@@ -340,7 +343,7 @@ export function Unit({ value, set }: { value: string; set: (v: string) => void }
     </label>
   )
 }
-function Modal({ children, close, label }: { children: ReactNode; close: () => void; label: string }) {
+export function Modal({ children, close, label }: { children: ReactNode; close: () => void; label: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = ref.current!
@@ -455,7 +458,11 @@ export function Studio({ data, db, memo }: Props & { db: Catalog; memo: () => vo
     o = f.options
   const [target, pick] = useState('')
   const [options, configure] = useState(false)
-  useFocusKeys(data, target)
+  const [selected, select] = useState<string>()
+  const targetItem = db.byId.get(target)?.value
+  const id = linked(targetItem, targetItem && db.parent(targetItem))
+  const studyId = selected ?? (active(data.study, id) ? id : '')
+  useFocusKeys(data, target, true, studyId)
   const items = [...db.tasks, ...db.events].filter((i) => db.source(i).status === 'open')
   const task = db.byId.get(s?.record.task || target)?.value
   const change = (patch: Partial<Options>) => control('options', { options: { ...o, ...patch } })
@@ -464,7 +471,7 @@ export function Studio({ data, db, memo }: Props & { db: Catalog; memo: () => vo
       <div className="timerMode">
         {(['pomodoro', 'watch', 'countdown'] as const).map((mode) => (
           <button key={mode} disabled={!!s} aria-pressed={mode === o.mode} onClick={() => change({ mode })}>
-            {modes[mode]}
+            {mode === 'watch' && data.display.studyHidden ? '스톱워치' : modes[mode]}
           </button>
         ))}
         <button title="타이머 설정" onClick={() => configure(true)}>
@@ -492,7 +499,14 @@ export function Studio({ data, db, memo }: Props & { db: Catalog; memo: () => vo
       {s ? (
         <h2>{s.record.title}</h2>
       ) : (
-        <select aria-label="집중할 작업" value={target} onChange={(e) => pick(e.target.value)}>
+        <select
+          aria-label="집중할 작업"
+          value={target}
+          onChange={(e) => {
+            pick(e.target.value)
+            select(undefined)
+          }}
+        >
           <option value="">계획 없이 바로 집중</option>
           {items.map((i) => (
             <option key={i.id} value={i.id}>
@@ -501,13 +515,20 @@ export function Studio({ data, db, memo }: Props & { db: Catalog; memo: () => vo
           ))}
         </select>
       )}
+      {!data.display.studyHidden &&
+        o.mode !== 'countdown' &&
+        (!s ? (
+          <StudyPicker data={data} id={studyId} set={select} />
+        ) : (
+          s.record.studyName && <small>{s.record.studyName}</small>
+        ))}
       {task && <Progress data={data} item={task} />}
       <span>
         {phaseName(f)}
-        {o.mode === 'countdown' ? ' · 순공 집계 제외' : ''}
+        {o.mode === 'countdown' ? ' · 집중 집계 제외' : ''}
       </span>
       <ClockFace focus={f} ring />
-      <Controls data={data} target={target} />
+      <Controls data={data} target={target} studyId={studyId} />
       <div className="row">
         <button className="small" onClick={memo}>
           <NotebookPen size={16} />
@@ -519,14 +540,16 @@ export function Studio({ data, db, memo }: Props & { db: Catalog; memo: () => vo
         </button>
       </div>
       <small>
-        오늘 순공 {duration(actual(data.records, today()))}　·　{!s ? 'F 시작' : 'P 정지·재개　 E 마치기'}
+        오늘 집중 {duration(actual(data.records, today()))}
+        {!data.display.studyHidden && ' · 순공 ' + duration(studyTime(data.records, today()))}　·　
+        {!s ? 'F 시작' : 'P 정지·재개　 E 마치기'}
       </small>
       {options && <TimerOptions data={data} close={() => configure(false)} />}
     </section>
   )
 }
 
-function RecordDialog({
+export function RecordDialog({
   data,
   db,
   initial,
@@ -550,6 +573,22 @@ function RecordDialog({
   const existing = base.records.some((v) => v.id === r.id)
   const task = db.byId.get(r.task)?.value
   const hasQty = r.mode !== 'countdown'
+  const [ranges, setRanges] = useState(() => rangeText(initial.ranges))
+  const node = base.study.entries[r.studyId]
+  const book = node?.kind === 'book' ? node : undefined
+  const showStudy = hasQty && !base.display.studyHidden
+  const selectStudy = (studyId: string) => {
+    if (studyId === r.studyId) return
+    const unit = base.study.entries[studyId]?.unit
+    const sameUnit = !!book && unit === book.unit
+    if (!sameUnit) setRanges('')
+    change({
+      studyId,
+      ...(!sameUnit ? { ranges: [], review: false, position: 0, resumeAt: 0 } : {}),
+      unit: unit || r.unit || task?.unit || '',
+      quantity: unit && unit !== r.unit ? 0 : r.quantity,
+    })
+  }
   const planned = task?.goal && task.unit === r.unit ? task.goal : 0
   const previous = task ? progress(base.records, { ...task, unit: r.unit }, r.id).amount : 0
   const amount = previous + r.quantity
@@ -566,9 +605,21 @@ function RecordDialog({
       unit: r.unit.trim(),
     }
     if (['save', 'edit'].includes(action)) {
+      if (
+        book &&
+        (!parseRanges(ranges, book.size) ||
+          !Number.isInteger(r.position) ||
+          !Number.isInteger(r.resumeAt) ||
+          r.position < 0 ||
+          r.resumeAt < 0 ||
+          Math.max(r.position, r.resumeAt) > (book.size || 99999999))
+      )
+        return fail('학습 범위와 위치를 확인하세요.')
       if (!record.title) return fail('제목을 입력하세요.')
       if (!r.spans.length || r.spans.some((i) => !(i.ms > 0)))
         return fail('종료 시각을 시작 이후로 설정하세요.')
+      if (!Number.isInteger(r.quantity) || r.quantity < 0 || r.quantity > 99999999)
+        return fail('수행량을 0 이상의 정수로 입력하세요.')
       if (r.quantity && !record.unit) return fail('수행량의 단위를 선택하세요.')
     }
     const msg = await control(
@@ -618,8 +669,8 @@ function RecordDialog({
       <div className="resultSummary">
         <div>
           <small>
-            {modes[r.mode]}
-            {!hasQty && ' · 순공 제외'} · {r.spans.length}개 구간
+            {r.mode === 'watch' && !r.studyCredit ? '스톱워치' : modes[r.mode]}
+            {!hasQty && ' · 집중 제외'} · {r.spans.length}개 구간
           </small>
           <h3>{r.title || '새 기록'}</h3>
         </div>
@@ -641,7 +692,9 @@ function RecordDialog({
               const i = db.byId.get(e.target.value)?.value
               change({
                 task: e.target.value,
-                unit: i?.unit || '',
+                ...(!r.studyId && showStudy && !existing && i?.studyId && active(base.study, i.studyId)
+                  ? { studyId: i.studyId, unit: base.study.entries[i.studyId].unit || i.unit }
+                  : { unit: book?.unit || i?.unit || r.unit }),
                 block: '',
                 title: i?.title || r.title,
                 category: i?.category || r.category,
@@ -659,6 +712,25 @@ function RecordDialog({
           </select>
         </label>
       </div>
+      {showStudy && <StudyPicker data={base} id={r.studyId} set={selectStudy} />}
+      {showStudy && existing && r.studyId === initial.studyId && !!initial.studyName && (
+        <small>기록 당시 · {initial.studyName}</small>
+      )}
+      {showStudy && initial.studyId !== r.studyId && !!initial.ranges.length && !r.ranges.length && (
+        <small role="alert">
+          다른 단위나 분류로 옮기면 이전 교재의 범위와 위치가 지워집니다. 원본을 유지하려면 취소하세요.
+        </small>
+      )}
+      {showStudy && book && (
+        <RangeFields
+          book={book}
+          r={r}
+          logs={base.records}
+          text={ranges}
+          setText={setRanges}
+          change={change}
+        />
+      )}
       {hasQty && (
         <>
           <div className="fields">
@@ -675,8 +747,18 @@ function RecordDialog({
                 onChange={(e) => change({ quantity: Number(e.target.value) })}
               />
             </label>
-            <Unit key={r.task} value={r.unit} set={(unit) => change({ unit })} />
+            {book ? (
+              <label>
+                단위
+                <input value={r.unit} readOnly />
+              </label>
+            ) : (
+              <Unit key={r.task} value={r.unit} set={(unit) => change({ unit })} />
+            )}
           </div>
+          {!!task?.goal && r.unit !== task.unit && (
+            <small>할 일의 단위({task.unit})와 달라 할 일 분량에는 더하지 않습니다.</small>
+          )}
           {planned > 0 && (
             <div className="resultProgress">
               <header>
@@ -852,6 +934,7 @@ export function Records({
           [
             ['계획 시간', plan],
             ['실제 집중', saved],
+            ...(!data.display.studyHidden ? [['순공', studyTime(data.records, day)] as const] : []),
           ] as const
         ).map(([label, value]) => (
           <div key={label}>
@@ -885,17 +968,22 @@ export function Records({
                   ? '자정 통과 · 원본 ' + duration(total(r.spans))
                   : deleted
                     ? a.slice(0, 10)
-                    : modes[r.mode]}
+                    : r.mode === 'watch' && !r.studyCredit
+                      ? '스톱워치'
+                      : modes[r.mode]}
               </small>
             </div>
             <div>
               <b>{r.title}</b>
               <small>
                 {[
+                  !data.display.studyHidden && r.studyName,
+                  !data.display.studyHidden && r.review && '복습',
+                  !data.display.studyHidden && r.ranges.length > 0 && rangeText(r.ranges) + r.unit,
                   r.category,
                   b && !b.allDay && '연결 계획 ' + b.start.slice(11) + ' – ' + b.end.slice(11),
                   r.quantity > 0 && '이번 ' + r.quantity + r.unit,
-                  !counted(r) && !r.deleted && '순공 제외',
+                  !counted(r) && !r.deleted && '집중 제외',
                 ]
                   .filter(Boolean)
                   .join(' · ') || '시간표 외 기록'}

@@ -89,7 +89,7 @@ def hook(host):
         assert main.events.loaded.wait(15)
         wait(lambda: main.evaluate_js("!!window.popPrepare"))
         wait(lambda: main.evaluate_js("!!document.querySelector('nav')"))
-        click(main, "nav button:nth-child(6)")
+        click(main, "nav button[aria-label=메모]")
         wait(lambda: main.evaluate_js("!!document.querySelector('textarea')"))
         print("loaded", flush=True)
         assert host.mini is None
@@ -104,7 +104,7 @@ def hook(host):
                 main.native.Height,
             ]
             assert results["geometry"] == [85, 95, 960, 660]
-            click(main, "nav button:nth-child(10)")
+            click(main, "nav button[aria-label=설정]")
             main.evaluate_js(
                 "var s=document.querySelector('select[aria-label=\"메인 창 닫기\"]');s.value='exit';"
                 "s.dispatchEvent(new Event('change',{bubbles:true}));true"

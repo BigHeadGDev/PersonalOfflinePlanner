@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { StudyPicker } from './StudyFields'
 import { Unit, Progress, startFocus } from './Focus'
 import { minutes } from './time'
 import { Play } from 'lucide-react'
@@ -533,11 +534,27 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
               ))}
             </details>
           )}
+          {i.kind !== 'note' && !data.display.studyHidden && (
+            <StudyPicker
+              data={data}
+              id={i.studyId}
+              inherited={db.byId.get(i.link)?.value.studyId}
+              set={(studyId) =>
+                edit({
+                  studyId,
+                  ...(i.kind === 'task' && !i.unit && data.study.entries[studyId]?.unit
+                    ? { unit: data.study.entries[studyId].unit }
+                    : {}),
+                })
+              }
+            />
+          )}
           <div className="fields">
             <label>
-              활동 분류
+              활동 분류 (자유 입력)
               <input
                 list="categories"
+                aria-label="활동 분류"
                 placeholder="예) 공부, 생활"
                 maxLength={60}
                 value={i.category}
