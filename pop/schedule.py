@@ -71,6 +71,24 @@ def check_rule(segment, start):
         raise InvalidPlan()
 
 
+ORIGIN_SQL = """CREATE TABLE plan_origin (
+    id TEXT PRIMARY KEY NOT NULL REFERENCES item(id),
+    budget INTEGER NOT NULL CHECK(budget IN (0,1))
+) STRICT"""
+
+
+def remember_plan(db, item):
+    # A later lock/unlock or link change must not rewrite the initial budget.
+    eligible = not item.fixed or bool(item.link or item.studyId)
+    db.execute("INSERT INTO plan_origin VALUES(?,?)", (item.id, int(eligible)))
+
+
+def install_origins(db):
+    db.execute(ORIGIN_SQL)
+    for row in db.execute("SELECT body FROM item WHERE json_extract(body,'$.kind')='event'"):
+        remember_plan(db, Item.model_validate_json(row[0]))
+
+
 def log(db, item, stamp, reason):
     if item.kind == "event":
         db.execute(
@@ -129,6 +147,9 @@ def snapshot(db):
     history = {}
     for row in db.execute("SELECT * FROM movement ORDER BY seq"):
         history.setdefault(row["id"], []).append(dict(row))
+    for key, budget in db.execute("SELECT id,budget FROM plan_origin"):
+        if key in history:
+            history[key][0]["budget"] = bool(budget)
     last = db.execute(
         "SELECT id FROM batch WHERE undone=0 AND kind IN ('push','tomorrow','park','close') ORDER BY rowid DESC LIMIT 1"
     ).fetchone()
@@ -163,6 +184,8 @@ def shifted(item, delta, **changes):
 
 def write(db, item, rev, request, now, conflict, reason):
     planner.save(db, item, rev, request, now, conflict)
+    if not rev and item.kind == "event" and db.execute("PRAGMA user_version").fetchone()[0] >= 8:
+        remember_plan(db, item)
     log(db, item, now, reason)
 
 

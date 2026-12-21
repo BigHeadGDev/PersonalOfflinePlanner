@@ -1,5 +1,7 @@
 import type { Item } from './plan'
 import { pad, clock, dateKey } from './plan'
+import { counted } from './intervals'
+export { actual, counted } from './intervals'
 export type Options = {
   mode: 'pomodoro' | 'watch' | 'countdown'
   minutes: number
@@ -84,9 +86,11 @@ export function onDate(record: Log, day: string) {
     return acc + Math.max(0, Math.min(base + 86400000, a + s.ms) - Math.max(a, base))
   }, 0)
 }
-export const counted = (r: Log) => !r.deleted && r.mode !== 'countdown'
-export const actual = (records: Log[], day: string) =>
-  records.filter(counted).reduce((v, r) => v + onDate(r, day), 0)
+export function elapsed(ms: number, format: 'units' | 'clock') {
+  const min = Math.round(ms / 60000)
+  if (ms > 0 && !min) return duration(ms)
+  return format === 'clock' ? pad(Math.floor(min / 60)) + ':' + pad(min % 60) : minutes(min)
+}
 export function suggestion(amount: number, goal: number, unit: string) {
   if (!amount || amount >= goal) return ''
   return String(amount + 1) + (unit === '문제' ? '번 문제' : unit)

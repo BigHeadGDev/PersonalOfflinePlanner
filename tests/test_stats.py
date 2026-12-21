@@ -77,6 +77,20 @@ class ReviewTests(TestCase):
         with self.assertRaises(Conflict):
             db.reflect(epoch, 1, uid(), r)
 
+    def test_original_budget(self):
+        db = self.db
+        db.open()
+        i = event("2026-12-21")
+        db.plan(db.epoch, 0, item=i, request=uid())
+        db.plan(db.epoch, 1, item=i.model_copy(update={"fixed": True}), request=uid())
+        self.assertTrue(db.state()["history"][i.id][0]["budget"])
+        fixed = event("2026-12-22", fixed=True)
+        db.plan(db.epoch, 0, item=fixed, request=uid())
+        db.plan(
+            db.epoch, 1, item=fixed.model_copy(update={"fixed": False}), unlock=True, request=uid()
+        )
+        self.assertFalse(db.state()["history"][fixed.id][0]["budget"])
+
     def test_selected(self):
         db = self.db
         db.open()

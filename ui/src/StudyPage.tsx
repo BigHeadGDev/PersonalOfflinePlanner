@@ -5,7 +5,8 @@ import type { Snapshot } from './editor'
 import { RecordDialog, startFocus, control } from './Focus'
 import { EntryDialog, GoalDialog, WeekButtons } from './StudyDialogs'
 import { monday, type Catalog } from './plan'
-import { duration, total, today, localStamp, progress, type Log } from './time'
+import { indexFor } from './intervals'
+import { elapsed, duration, total, today, localStamp, progress, type Log } from './time'
 import {
   active,
   label,
@@ -152,10 +153,9 @@ export function Study({ data, db, open }: Props) {
     .filter((n) => n.kind === 'subject')
     .sort((a, b) => a.group.localeCompare(b.group, 'ko'))
   const rowsByBook = new Map<string, Log[]>()
-  const timeBySubject = new Map<string, number>()
+  const timeBySubject = indexFor(data.records).subjects
   const logs = newest(data.records)
   for (const r of logs) {
-    if (r.subjectId) timeBySubject.set(r.subjectId, (timeBySubject.get(r.subjectId) || 0) + total(r.spans))
     if (lib.entries[r.studyId]?.kind === 'book') {
       const rows = rowsByBook.get(r.studyId) ?? []
       rows.push(r)
@@ -347,7 +347,8 @@ export function Study({ data, db, open }: Props) {
                         {[
                           lib.entries[n.parent].name,
                           n.group,
-                          timeBySubject.has(n.id) && '누적 ' + duration(timeBySubject.get(n.id)!),
+                          timeBySubject.has(n.id) &&
+                            '누적 ' + elapsed(timeBySubject.get(n.id)!, data.display.timeFormat),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -384,7 +385,7 @@ export function Study({ data, db, open }: Props) {
             const n = lib.entries[g.subject]
             const amount = achieved(g, week, data.records)
             const target = g.value * (g.kind === 'time' ? 60000 : 1)
-            const fmt = (v: number) => (g.kind === 'time' ? duration(v) : v + g.unit)
+            const fmt = (v: number) => (g.kind === 'time' ? elapsed(v, data.display.timeFormat) : v + g.unit)
             return (
               <div className="goalRow" key={JSON.stringify(g)}>
                 <div>

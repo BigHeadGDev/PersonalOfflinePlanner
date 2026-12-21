@@ -104,12 +104,15 @@ def verify(path: Path, *, allow_old=False):
             expected["study"] = study.SQL
         if version >= 8:
             expected["reflection"] = review.SQL
+            expected["plan_origin"] = schedule.ORIGIN_SQL
         if actual != expected or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise InvalidData()
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise InvalidData()
         for name in (
-            expected.keys() - {"item", "focus_record", "reflection"} - schedule.TABLES.keys()
+            expected.keys()
+            - {"item", "focus_record", "reflection", "plan_origin"}
+            - schedule.TABLES.keys()
         ):
             if db.execute(f"SELECT count(*) FROM {name}").fetchone()[0] != 1:
                 raise InvalidData()
@@ -177,6 +180,7 @@ def migrate_copy(candidate: Path):
                 study.install(db)
             if version < 7:
                 notes.install(db)
+            schedule.install_origins(db)
             review.install(db)
     verify(candidate)
 
@@ -222,6 +226,7 @@ class Store:
                     focus.install(db)
                     study.install(db)
                     notes.install(db)
+                    schedule.install_origins(db)
                     review.install(db)
                 verify(new)
                 promote(new, self.live)

@@ -23,6 +23,9 @@ import { MiniNotes, RelatedNotes } from './NoteWriter'
 import { related } from './notes'
 import { Hills } from './identity'
 import { editor, type Snapshot } from './editor'
+import { compare } from './metrics'
+import { daily } from './intervals'
+import { elapsed } from './time'
 import { shift, type Item, type Catalog } from './plan'
 import {
   actual,
@@ -584,8 +587,10 @@ export function Studio({ data, db, memo }: Props & { db: Catalog; memo: () => vo
         </button>
       </div>
       <small>
-        오늘 집중 {duration(actual(data.records, today()))}
-        {!data.display.studyHidden && ' · 순공 ' + duration(studyTime(data.records, today()))}　·　
+        오늘 집중 {elapsed(actual(data.records, today()), data.display.timeFormat)}
+        {!data.display.studyHidden &&
+          ' · 순공 ' + elapsed(studyTime(data.records, today()), data.display.timeFormat)}
+        　·　
         {!s ? 'F 시작' : 'P 정지·재개　 E 마치기'}
       </small>
       {options && <TimerOptions data={data} close={() => configure(false)} />}
@@ -930,18 +935,8 @@ export function Records({
     .filter((r) => (deleted ? r.deleted : !r.deleted && onDate(r, day) > 0))
     .sort((a, b) => b.spans[0].start - a.spans[0].start)
   const saved = actual(data.records, day)
-  const start = Date.parse(day + 'T00:00Z')
-  const plan = db.events
-    .filter((i) => !i.allDay)
-    .reduce(
-      (sum, i) =>
-        sum +
-        Math.max(
-          0,
-          Math.min(start + 86400000, Date.parse(i.end + 'Z')) - Math.max(start, Date.parse(i.start + 'Z')),
-        ),
-      0,
-    )
+  const { plan } = compare(db, data.history, data.records, [day])
+  const fmt = (ms: number) => elapsed(ms, data.display.timeFormat)
   const disabled = !!data.focus.session
   return (
     <section className="records">
@@ -984,11 +979,11 @@ export function Records({
           <div key={label}>
             <span>{label}</span>
             <progress max={Math.max(plan, saved, 1)} value={value} />
-            <b>{duration(value)}</b>
+            <b>{fmt(value)}</b>
           </div>
         ))}
         <small>
-          시간표의 전체 배치와 저장한 집중 구간을 비교합니다. 일시정지·휴식·일반 카운트다운은 제외합니다.
+          조정 후 집중 계획과 저장한 집중 구간을 비교합니다. 일시정지·휴식·일반 카운트다운은 제외합니다.
         </small>
       </div>
       {disabled && <div className="notice">현재 세션을 종료한 후 기록을 추가하거나 수정할 수 있습니다.</div>}
@@ -1036,7 +1031,15 @@ export function Records({
               <RelatedNotes data={data} kind="session" id={r.id} />
               {t?.goal ? <Progress data={data} item={t} /> : r.next && <small>다음 {r.next}</small>}
             </div>
-            <b>{duration(deleted ? total(r.spans) : onDate(r, day))}</b>
+            <b>
+              {fmt(
+                deleted
+                  ? total(r.spans)
+                  : counted(r)
+                    ? (daily(data.records, day)?.byRecord.get(r.id) ?? 0)
+                    : onDate(r, day),
+              )}
+            </b>
             <button
               className="button"
               disabled={disabled}

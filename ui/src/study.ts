@@ -1,5 +1,7 @@
 import { shift, type Item } from './plan'
-import { counted, localStamp, onDate, type Log } from './time'
+import { counted, localStamp, type Log } from './time'
+import { daily } from './intervals'
+export { studyTime } from './intervals'
 export const kinds = { activity: '활동', subject: '과목', book: '교재' }
 export type NodeKind = keyof typeof kinds
 export type NodeInfo = {
@@ -44,8 +46,6 @@ export function recent(lib: Library, logs: Log[]) {
     return true
   })
 }
-export const studyTime = (logs: Log[], day: string) =>
-  logs.filter((r) => counted(r) && r.studyCredit).reduce((s, r) => s + onDate(r, day), 0)
 export const locationText = (n: number, unit: string) => n + (unit === '문제' ? '번 문제' : unit)
 export const rangeText = (ranges: number[][]) =>
   ranges.map(([a, b]) => (a === b ? String(a) : a + '–' + b)).join(', ')
@@ -108,13 +108,22 @@ export function goalsFor(lib: Library, week: string) {
 }
 export function achieved(goal: Goal, week: string, logs: Log[]) {
   const days = Array.from({ length: 7 }, (_, i) => shift(week, i))
+  if (goal.kind === 'time')
+    return days.reduce((sum, d) => {
+      const bucket = daily(logs, d)
+      if (!bucket) return sum
+      return (
+        sum +
+        (goal.subject
+          ? bucket.slices.reduce((v, s) => (s.record.subjectId === goal.subject ? v + s.ms : v), 0)
+          : bucket.study)
+      )
+    }, 0)
   return logs
     .filter((r) => counted(r) && (goal.subject ? r.subjectId === goal.subject : r.studyCredit))
     .reduce((sum, r) => {
-      if (goal.kind === 'amount')
-        return (
-          sum + (r.unit === goal.unit && days.includes(localStamp(r.spans[0]).slice(0, 10)) ? r.quantity : 0)
-        )
-      return sum + days.reduce((v, d) => v + onDate(r, d), 0)
+      return (
+        sum + (r.unit === goal.unit && days.includes(localStamp(r.spans[0]).slice(0, 10)) ? r.quantity : 0)
+      )
     }, 0)
 }
