@@ -26,11 +26,12 @@ import {
   Link2,
   HardDrive,
 } from 'lucide-react'
-import { Play, Timer, ChartNoAxesColumn } from 'lucide-react'
+import { Statistics } from './Statistics'
+import { Play, Timer, ChartNoAxesColumn, History } from 'lucide-react'
 import { QuickTimer, Progress, Records, Studio, startFocus, Result, useFocusKeys, ClockFace } from './Focus'
 import { Study, Continuation } from './StudyPage'
 import { studyTime } from './study'
-import { actual, duration } from './time'
+import { actual, elapsed } from './time'
 import { Notebook } from './Notebook'
 import { QuickNote } from './NoteWriter'
 import { info, noteTitle, refs } from './notes'
@@ -70,6 +71,7 @@ const pages = [
   '집중 타이머',
   '실제 기록',
   '공부 관리',
+  '통계와 회고',
 ] as const
 const icons = [
   Sun,
@@ -81,8 +83,9 @@ const icons = [
   Settings2,
   CalendarRange,
   Timer,
-  ChartNoAxesColumn,
+  History,
   BookOpen,
+  ChartNoAxesColumn,
 ]
 const weekdays = Array.from('월화수목금토일')
 const monthName = (day: string) => day.slice(0, 4) + '년 ' + Number(day.slice(5, 7)) + '월'
@@ -282,7 +285,13 @@ export function Workspace({ data, dark, environment, backups, settings, alerts, 
   const allCalendar = page === 1 && includeHidden
   const pool = allCalendar ? db.active : visible
   const list = pool
-    .filter((i) => i.kind === 'event' && onDay(i, day) && inView(i))
+    .filter(
+      (i) =>
+        i.kind === 'event' &&
+        (allCalendar || !['archive', 'cancel'].includes(i.status)) &&
+        onDay(i, day) &&
+        inView(i),
+    )
     .sort((a, b) => a.start.localeCompare(b.start))
   const order = (i: Item) => list.find((e) => e.link === i.id)?.start || i.start || '~'
   const due = tasks
@@ -547,8 +556,8 @@ export function Workspace({ data, dark, environment, backups, settings, alerts, 
           )}
           <div className="right">
             <button className="small" onClick={() => go(9, day)}>
-              오늘 집중 {duration(actual(data.records, day))}
-              {!prefs.studyHidden && ' · 순공 ' + duration(studyTime(data.records, day))}
+              오늘 집중 {elapsed(actual(data.records, day), prefs.timeFormat)}
+              {!prefs.studyHidden && ' · 순공 ' + elapsed(studyTime(data.records, day), prefs.timeFormat)}
             </button>
             {status}
           </div>
@@ -688,7 +697,7 @@ export function Workspace({ data, dark, environment, backups, settings, alerts, 
           </button>
         </div>
         <nav>
-          {[0, 7, 1, 2, 8, ...(prefs.studyHidden ? [] : [10]), 3, 9, 4, 5, 6].map((n) => {
+          {[0, 7, 1, 2, 8, ...(prefs.studyHidden ? [] : [10]), 3, 9, 11, 4, 5, 6].map((n) => {
             const name = pages[n]
             const Icon = icons[n]
             return (
@@ -698,7 +707,7 @@ export function Workspace({ data, dark, environment, backups, settings, alerts, 
                 aria-label={name}
                 title={name}
                 aria-current={page === n ? 'page' : undefined}
-                onClick={() => go(n, n === 7 || n === 1 ? day : '')}
+                onClick={() => go(n, n === 7 || n === 1 || n === 11 || n === 9 ? day : '')}
               >
                 <Icon />
                 <span>{name}</span>
@@ -881,6 +890,9 @@ export function Workspace({ data, dark, environment, backups, settings, alerts, 
           )}
           {page === 8 && <Studio data={data} db={db} memo={() => create('note')} />}
           {page === 10 && !prefs.studyHidden && <Study data={data} db={db} open={() => go(8)} />}
+          {page === 11 && (
+            <Statistics data={data} db={db} day={day} today={today} move={move} records={(d) => go(9, d)} />
+          )}
           {page === 9 && <Records data={data} db={db} day={day} move={move} />}
           {page === 5 && backups}
           {page === 6 && settings}

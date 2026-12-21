@@ -216,12 +216,40 @@ function Settings({ data }: { data: Snapshot }) {
         <h3>글자 크기</h3>
         <select
           aria-label="글자 크기"
+          disabled={busy}
           value={data.display.size}
           onChange={(e) => display(data, { size: Number(e.target.value) })}
         >
           <option value="14">작게</option>
           <option value="15">기본</option>
           <option value="17">크게</option>
+        </select>
+      </div>
+      <div className="setting">
+        <h3>통계 주 시작 요일</h3>
+        <select
+          aria-label="통계 주 시작 요일"
+          disabled={busy}
+          value={data.display.weekStart}
+          onChange={(e) => display(data, { weekStart: Number(e.target.value) })}
+        >
+          {Array.from('일월화수목금토').map((s, i) => (
+            <option key={s} value={i}>
+              {s}요일
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="setting">
+        <h3>집중 합계 표시</h3>
+        <select
+          aria-label="집중 합계 표시"
+          disabled={busy}
+          value={data.display.timeFormat}
+          onChange={(e) => display(data, { timeFormat: e.target.value === 'clock' ? 'clock' : 'units' })}
+        >
+          <option value="units">2시간 10분</option>
+          <option value="clock">02:10</option>
         </select>
       </div>
       <div className="setting">

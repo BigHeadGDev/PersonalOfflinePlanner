@@ -2,7 +2,9 @@ import type { Display, Item, Entry, Slot, Movement, Preview } from './plan'
 export type Preferences = { theme: 'light' | 'dark'; close_action: 'tray' | 'exit'; revision: number }
 import { entry, newNote, defaultNote, refs, info } from './notes'
 import type { Focus, Log } from './time'
+export type Reflection = { week: string; good: string; delayed: string; adjust: string }
 export type Snapshot = {
+  reviews: Record<string, { value: Reflection; revision: number }>
   study: import('./study').Library
   focus: Focus
   records: Log[]
@@ -363,7 +365,7 @@ class Editor {
     }
   }
   update = async (
-    path: 'note-task' | 'note-link' | 'study' | 'focus' | 'item' | 'display' | 'link' | 'batch',
+    path: 'review' | 'note-task' | 'note-link' | 'study' | 'focus' | 'item' | 'display' | 'link' | 'batch',
     payload: object,
   ) => {
     if (this.model.busy || this.model.locked) return '앞선 저장이 끝나면 다시 시도하세요.'
