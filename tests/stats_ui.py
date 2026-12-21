@@ -434,6 +434,8 @@ def run():
             nav("통계와 회고")
             check(".period", "2026-12-20")
             check(".statNumbers", "12/21 – 12/27")
+            check(".weekScope", "2026-12-20 – 2026-12-26")
+            check(".weekScope", "2026-12-21 – 2026-12-27")
             p.set_viewport_size({"width": 650, "height": 930})
             shot("narrow")
             click("일간")

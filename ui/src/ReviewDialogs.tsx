@@ -119,7 +119,7 @@ export function Weekly({ data, db, day, close }: Props) {
         </footer>
       ) : (
         <footer>
-          <small>목표와 같은 월요일 시작</small>
+          <small>회고 기간 · 월요일부터 일요일까지</small>
           <button className="button primary" disabled={!dirty || pending} onClick={save}>
             회고 저장
           </button>

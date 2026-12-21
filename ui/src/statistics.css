@@ -34,6 +34,22 @@
 .statistics .toggle button {
   font-size: 0.93em;
 }
+.weekScope {
+  display: flex;
+  gap: 6px 24px;
+  flex-wrap: wrap;
+  color: var(--dim);
+  background: var(--rail);
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-top: 14px;
+  font-size: 0.88em;
+}
+.weekScope b {
+  color: var(--ink);
+  margin-left: 6px;
+  white-space: nowrap;
+}
 .statsTabs {
   border-bottom: 1px solid var(--line);
   margin-top: 17px;

@@ -191,6 +191,7 @@ export function Statistics({ data, db, day, today, move, records }: Props) {
     [days, db, data.history, data.records],
   )
   const week = monday(day)
+  const chartWeek = dates(day, '주간', weekStart)
   const goal = goalsFor(data.study, week).find((g) => !g.subject)
   const achievedMs = goal ? achieved(goal, week, data.records) : 0
   const done = report.tasks.filter((i) => i.status === 'done').length
@@ -252,6 +253,22 @@ export function Statistics({ data, db, day, today, move, records }: Props) {
           </button>
         </div>
       </header>
+      {weekStart !== 1 && (
+        <div className="weekScope">
+          <span>
+            통계 주간 · {'일월화수목금토'[weekStart]}요일 시작{' '}
+            <b>
+              {chartWeek[0]} – {chartWeek[6]}
+            </b>
+          </span>
+          <span>
+            {hidden ? '회고' : '목표·회고'} · 월요일 시작{' '}
+            <b>
+              {week} – {shift(week, 6)}
+            </b>
+          </span>
+        </div>
+      )}
       <div className="statsTabs">
         {['요약', '집중 분석', '집중 달력'].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => select(t)}>

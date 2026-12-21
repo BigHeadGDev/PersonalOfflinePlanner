@@ -374,6 +374,7 @@ export function Study({ data, db, open }: Props) {
         <div className="weekStudy">
           <div className="studyBar">
             <WeekButtons week={week} move={move} />
+            {data.display.weekStart !== 1 && <small>목표 기간 · 월요일부터 일요일까지</small>}
             <button className="small" onClick={() => move(monday(today()))}>
               이번 주
             </button>
