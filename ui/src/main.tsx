@@ -1,3 +1,4 @@
+import { MiniFocus } from './Focus'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -92,7 +93,7 @@ function Memo() {
         <div className="row">
           <Status />
           {!mini && (
-            <button className="icon" title="미니 창 열기" onClick={() => editor.command('mini')}>
+            <button className="icon" title="미니 창 열기" onClick={() => editor.openMini('memo')}>
               <PictureInPicture2 />
             </button>
           )}
@@ -183,7 +184,7 @@ function Backups({ data }: { data: Snapshot }) {
         </button>
       </header>
       <p>
-        할 일, 일정, 메모와 설정을 함께 보관합니다. 복원하기 전에 다른 창의 입력을 저장하세요. 같은
+        할 일, 일정, 집중 기록, 메모와 설정을 함께 보관합니다. 복원하기 전에 다른 창의 입력을 저장하세요. 같은
         드라이브에만 둔 사본은 디스크 고장에 대비할 수 없습니다.
       </p>
       <div className="location">
@@ -234,8 +235,8 @@ function Backups({ data }: { data: Snapshot }) {
           </p>
         )}
         <p>
-          현재 할 일, 일정, 메모와 설정을 선택한 시점의 내용으로 바꿉니다. 파일을 검증하고 복원 직전 백업을
-          만든 뒤 진행합니다.
+          현재 할 일, 일정, 집중 기록, 메모와 설정을 선택한 시점의 내용으로 바꿉니다. 파일을 검증하고 복원
+          직전 백업을 만든 뒤 진행합니다.
         </p>
         <footer>
           <button className="button" onClick={() => dialog.current?.close()}>
@@ -414,14 +415,8 @@ function App() {
     >
       {mini ? (
         <main>
-          <header className="miniTitle">
-            <b>POP　·　{environment || '로컬'}</b>
-            <button className="icon" title="메인 창 복귀" onClick={() => editor.command('main')}>
-              <Maximize2 />
-            </button>
-          </header>
           {alert}
-          <Memo />
+          <MiniFocus data={data} environment={environment} memo={<Memo />} />
         </main>
       ) : (
         <Workspace

@@ -1,0 +1,469 @@
+.startItem {
+  flex: none;
+  padding: 6px;
+  background: var(--panel);
+  border-radius: 16px;
+  color: var(--accent);
+  font-size: 0.84em;
+  gap: 6px;
+}
+.live .startItem {
+  background: var(--solid);
+  color: white;
+  padding: 7px 11px;
+  border-radius: 7px;
+}
+.taskRow .startItem {
+  background: none;
+  color: var(--muted);
+  padding: 5px;
+}
+.taskRow .startItem:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.taskRow .quantity,
+.quantity {
+  font-size: 0.85em;
+  line-height: 1.55;
+  white-space: normal;
+  color: var(--accent);
+  display: block;
+}
+.now .right {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.clockDigits {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  font-weight: 650;
+  font-size: clamp(42px, 4vw, 58px);
+}
+nav .clockDigits {
+  font-size: 12px;
+  margin-left: auto;
+  color: var(--accent);
+  letter-spacing: 0;
+}
+.scenery.quickTimer {
+  padding: 17px 19px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.quickTimer header,
+.focusDialog > header,
+.records > header,
+.resultProgress header,
+.resultSummary,
+.soundRow,
+.miniTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.quickTimer header {
+  color: var(--accent);
+  font-size: 0.92em;
+  font-weight: 650;
+}
+.quickTimer header button,
+.quickClock {
+  padding: 2px;
+  gap: 7px;
+}
+.quickTimer b {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.85em;
+  background: color-mix(in srgb, var(--sky) 90%, transparent);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.quickTimer .button,
+.controls .button {
+  font-size: 0.91em;
+  padding: 0 13px;
+  min-height: 36px;
+}
+.scenery.quickTimer .controls button {
+  margin: 0;
+}
+.controls,
+.timerMode,
+.presets,
+.focusDialog .tick {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.controls .button:not(.primary) {
+  background: var(--panel);
+  color: var(--ink);
+}
+.studio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: clamp(12px, 3vh, 40px) 0 22px;
+}
+.timerMode {
+  padding: 4px;
+  background: var(--rail);
+  border-radius: 11px;
+  justify-content: center;
+}
+.timerMode button,
+.presets button {
+  font-size: 0.94em;
+  padding: 7px 15px;
+  color: var(--dim);
+  font-weight: 550;
+}
+.timerMode [aria-pressed='true'] {
+  background: var(--panel);
+  box-shadow: 0 1px 3px #173b2912;
+  color: var(--accent);
+}
+.timerMode button:disabled {
+  opacity: 0.75;
+}
+.presets [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.studio select {
+  width: min(380px, 94%);
+  text-align: center;
+}
+.studio h2 {
+  margin: 9px 0 0;
+  font-size: 1.55em;
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.studio > span,
+.studio > small,
+.miniClock small,
+.records small,
+.focusDialog small {
+  color: var(--dim);
+  font-size: 0.92em;
+}
+.studio > .controls,
+.studio > .button {
+  margin-top: 6px;
+}
+.studio .controls .button,
+.studio > .button {
+  height: 43px;
+  padding: 0 21px;
+  font-size: 1em;
+}
+.dial {
+  position: relative;
+  width: clamp(236px, 40vh, 364px);
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 13px;
+  margin: 4px 0;
+  color: var(--accent);
+}
+.dial svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 5px;
+}
+.dial circle + circle {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+.dial .clockDigits {
+  font-size: clamp(54px, 8.5vh, 84px);
+  color: var(--ink);
+  font-weight: 700;
+}
+.dial .hours {
+  font-size: clamp(39px, 6.2vh, 62px);
+}
+.dial span {
+  font-size: 0.95em;
+  font-weight: 550;
+}
+.mini .miniTitle {
+  flex-wrap: nowrap;
+}
+.miniTitle b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.miniTitle .row {
+  gap: 2px;
+}
+.miniClock {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px;
+}
+.miniClock .clockDigits {
+  font-size: clamp(42px, 18vh, 66px);
+}
+.miniClock .button {
+  padding: 0 10px;
+  gap: 6px;
+}
+.focusDialog {
+  width: min(530px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.focusDialog[open],
+.focusDialog fieldset,
+.focusDialog label,
+.records,
+.resultProgress,
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.focusDialog h2,
+.focusDialog h3,
+.focusDialog p,
+.records h2 {
+  margin: 0;
+}
+.focusDialog .fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.focusDialog fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.focusDialog label {
+  font-size: 0.89em;
+  gap: 5px;
+  color: var(--dim);
+  min-width: 0;
+}
+.focusDialog label.tick {
+  flex-direction: row;
+}
+.focusDialog input:not([type='checkbox']),
+.focusDialog select,
+.records input,
+.studio select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 9px;
+  font: inherit;
+}
+.focusDialog input:focus {
+  outline: 2px solid var(--accent);
+}
+.focusDialog summary {
+  font-size: 0.9em;
+  color: var(--dim);
+  cursor: pointer;
+}
+.focusDialog details[open] summary,
+.timeFields {
+  margin-bottom: 8px;
+}
+.focusDialog footer {
+  position: sticky;
+  bottom: -24px;
+  margin: 0 -5px -6px;
+  padding: 12px 5px 5px;
+  border-top: 1px solid var(--sub);
+  flex-wrap: wrap;
+  background: var(--panel);
+  gap: 7px;
+}
+.focusDialog footer .small {
+  margin-right: auto;
+}
+.focusDialog .button {
+  font-size: 0.9em;
+  padding: 0 12px;
+}
+.resultSummary,
+.resultProgress,
+.compare {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--rail);
+}
+.resultSummary div {
+  flex: 1;
+  min-width: 0;
+}
+.resultSummary strong {
+  font-size: 1.65em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.resultProgress {
+  gap: 5px;
+  background: var(--sky);
+  font-size: 0.93em;
+}
+.resultProgress progress,
+.compare progress {
+  width: 100%;
+  height: 8px;
+  border: none;
+  accent-color: var(--solid);
+}
+.resultProgress progress::-webkit-progress-bar,
+.compare progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 5px;
+}
+.resultProgress progress::-webkit-progress-value,
+.compare progress::-webkit-progress-value {
+  border-radius: 5px;
+  background: var(--accent);
+}
+.compare > div:first-child progress::-webkit-progress-value {
+  background: var(--pine);
+}
+.soundRow input {
+  accent-color: var(--accent);
+  flex: 1;
+}
+.records {
+  max-width: 1050px;
+  margin: auto;
+  gap: 16px;
+}
+.records > header .row {
+  gap: 7px;
+}
+.compare {
+  padding: 20px 24px;
+  margin: 2px 0 10px;
+}
+.compare > div {
+  display: grid;
+  grid-template-columns: 76px 1fr 120px;
+  gap: 14px;
+  align-items: center;
+  font-size: 1.02em;
+}
+.compare b {
+  text-align: right;
+}
+.compare > div:nth-child(2) {
+  color: var(--accent);
+  font-weight: 650;
+}
+.records article {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 130px 1fr auto auto;
+  gap: 18px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.records article div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.records article > b {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.records article small {
+  font-size: 0.87em;
+}
+.tileTip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 21;
+  background: var(--panel);
+  color: var(--ink);
+  max-width: 330px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 8px 11px;
+  font-size: 0.94em;
+}
+@media (max-width: 1050px) {
+  nav .clockDigits {
+    display: none;
+  }
+  .live .startItem {
+    font-size: 0;
+    gap: 0;
+  }
+  .now .right .status {
+    display: none;
+  }
+}
+@media (max-width: 810px) {
+  .records article {
+    grid-template-columns: 95px 1fr auto;
+    gap: 8px;
+  }
+  .records article button {
+    grid-column: 3;
+  }
+  .compare > div {
+    grid-template-columns: 65px 1fr 92px;
+  }
+  .compare {
+    padding: 14px;
+  }
+  .today:has(.quickTimer) {
+    display: flex;
+    flex-direction: column;
+  }
+  .today:has(.quickTimer) .side {
+    display: contents;
+  }
+  .today .quickTimer {
+    order: -1;
+  }
+  .now .right {
+    display: none;
+  }
+}

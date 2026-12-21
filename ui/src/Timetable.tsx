@@ -37,6 +37,7 @@ import {
   type Display,
   type Preview,
 } from './plan'
+import { minutes, duration, actual } from './time'
 import './timetable.css'
 
 type Props = {
@@ -119,6 +120,7 @@ export function Timetable(props: Props) {
   const from = firstHour * 60,
     to = lastHour * 60
   const height = (lastHour - firstHour) * h
+  const [tip, tooltip] = useState<{ text: string; left: number; top: number }>()
   const [panel, open] = useState<Panel>()
   const [hint, paint] = useState<Hint>()
   const scroll = useRef<HTMLDivElement>(null)
@@ -459,7 +461,12 @@ export function Timetable(props: Props) {
           표시 시간 밖 {outside.length}건 · 하루 전체 보기
         </button>
       )}
-      <div ref={scroll} className="timeScroll">
+      {tip && (
+        <div role="tooltip" className="tileTip" style={{ left: tip.left, top: tip.top }}>
+          {tip.text}
+        </div>
+      )}
+      <div ref={scroll} className="timeScroll" onScroll={() => tooltip(undefined)}>
         <div className="daysHeader" style={columns}>
           <small>{day.slice(0, 4)}</small>
           {days.map(header)}
@@ -521,6 +528,20 @@ export function Timetable(props: Props) {
                     >
                       <button
                         className="tileBody"
+                        onBlur={() => tooltip(undefined)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') tooltip(undefined)
+                        }}
+                        onFocus={(e) => {
+                          const el = e.currentTarget
+                          if (!el.matches(':focus-visible')) return
+                          const rect = el.getBoundingClientRect()
+                          tooltip({
+                            left: Math.max(10, Math.min(rect.left, window.innerWidth - 340)),
+                            top: Math.max(5, Math.min(rect.bottom + 3, window.innerHeight - 160)),
+                            text: label(i) + ' · ' + time,
+                          })
+                        }}
                         title={
                           label(i) +
                           ' · ' +
@@ -582,7 +603,10 @@ export function Timetable(props: Props) {
         </div>
       </div>
       <footer className="timeActions">
-        <small>15분 간격 · 계획 {totals}분</small>
+        <small>
+          15분 간격 · 계획 {minutes(totals)} · 실제{' '}
+          {duration(days.reduce((n, d) => n + actual(data.records, d), 0))}
+        </small>
         <div className="row">
           <button onClick={() => open('history')}>
             <History size={16} />

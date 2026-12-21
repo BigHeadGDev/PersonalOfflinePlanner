@@ -89,7 +89,7 @@ def hook(host):
         assert main.events.loaded.wait(15)
         wait(lambda: main.evaluate_js("!!window.popPrepare"))
         wait(lambda: main.evaluate_js("!!document.querySelector('nav')"))
-        click(main, "nav button:nth-child(5)")
+        click(main, "nav button:nth-child(6)")
         wait(lambda: main.evaluate_js("!!document.querySelector('textarea')"))
         print("loaded", flush=True)
         assert host.mini is None
@@ -104,7 +104,7 @@ def hook(host):
                 main.native.Height,
             ]
             assert results["geometry"] == [85, 95, 960, 660]
-            click(main, "nav button:nth-child(8)")
+            click(main, "nav button:nth-child(10)")
             main.evaluate_js(
                 "var s=document.querySelector('select[aria-label=\"메인 창 닫기\"]');s.value='exit';"
                 "s.dispatchEvent(new Event('change',{bubbles:true}));true"
@@ -160,7 +160,7 @@ def hook(host):
         try:
             edit(mini, "저장되지 않은 글")
             wait(lambda: mini.evaluate_js("!!document.querySelector('.failed')"))
-            invoke(lambda: host.menu.Items[2].PerformClick())
+            invoke(lambda: host.menu.Items[3].PerformClick())
             wait(lambda: host.pending is None)
             assert not host.quitting and mini.native.Visible
             assert (
@@ -180,7 +180,7 @@ def hook(host):
         wait(lambda: host.mini is not None)
         wait(lambda: host.mini.evaluate_js("!!window.popPrepare"))
         edit(main, "마지막 입력")
-        invoke(lambda: host.menu.Items[2].PerformClick())
+        invoke(lambda: host.menu.Items[3].PerformClick())
     except BaseException:
         results["failure"] = traceback.format_exc()
         print(results["failure"], flush=True)

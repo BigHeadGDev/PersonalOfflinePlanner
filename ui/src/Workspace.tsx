@@ -25,7 +25,10 @@ import {
   Link2,
   HardDrive,
 } from 'lucide-react'
-import { Brand, Hills } from './identity'
+import { Play, Timer, ChartNoAxesColumn } from 'lucide-react'
+import { QuickTimer, Progress, Records, Studio, startFocus, Result, useFocusKeys, ClockFace } from './Focus'
+import { actual, duration } from './time'
+import { Brand } from './identity'
 import { editor, type Snapshot } from './editor'
 import { Composer, type Draft } from './Composer'
 import {
@@ -58,8 +61,21 @@ const pages = [
   '백업 및 복원',
   '설정',
   '주간 시간표',
+  '집중 타이머',
+  '실제 기록',
 ] as const
-const icons = [Sun, CalendarDays, ListChecks, NotebookPen, Trash2, Archive, Settings2, CalendarRange]
+const icons = [
+  Sun,
+  CalendarDays,
+  ListChecks,
+  NotebookPen,
+  Trash2,
+  Archive,
+  Settings2,
+  CalendarRange,
+  Timer,
+  ChartNoAxesColumn,
+]
 const weekdays = Array.from('월화수목금토일')
 const monthName = (day: string) => day.slice(0, 4) + '년 ' + Number(day.slice(5, 7)) + '월'
 const dateName = (day: string) =>
@@ -165,6 +181,23 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
     const task = source(i)
     void save(task, { status: task.status === 'done' ? 'open' : 'done' })
   }
+  useFocusKeys(data, '', page !== 8)
+  useEffect(() => {
+    const open = () => {
+      go(8)
+      window.dispatchEvent(new Event('pop-result'))
+    }
+    window.addEventListener('pop-focus', open)
+    return () => window.removeEventListener('pop-focus', open)
+  })
+  const startButton = (i: Item) =>
+    source(i).status === 'open' &&
+    !data.focus.session && (
+      <button className="startItem" title={label(i) + ' 집중 시작'} onClick={() => startFocus(i.id)}>
+        <Play size={14} fill="currentColor" />
+        {i.kind === 'event' && active(i) && '집중 시작'}
+      </button>
+    )
   const addQuick = async () => {
     if (sending.current || !quick.trim() || busy || composing.current) return
     sending.current = true
@@ -185,7 +218,9 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
     sending.current = false
   }
   useEffect(() => {
-    const tick = () => setNow(new Date())
+    const tick = () => {
+      if (!window.popHidden && !document.hidden) setNow(new Date())
+    }
     const handle = setTimeout(tick, 60100 - (Date.now() % 60000))
     window.addEventListener('focus', tick)
     document.addEventListener('visibilitychange', tick)
@@ -315,7 +350,9 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
               .filter(Boolean)
               .join(' · ')}
           </small>
+          <Progress data={data} item={i} />
         </button>
+        {startButton(i)}
         {time ? (
           <button className="small" onClick={() => edit(time)}>
             {time.allDay ? '종일' : time.start.slice(11)}
@@ -430,7 +467,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
               <i />
             </div>
             <div className="block">
-              <button className="details" onClick={() => edit(i)}>
+              <button className="details" title={label(i)} onClick={() => edit(i)}>
                 <span>
                   {i.fixed && (
                     <>
@@ -448,6 +485,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                 </span>
                 <strong className={state === 'done' ? 'done' : ''}>{label(i)}</strong>
               </button>
+              {startButton(i)}
               {checkbox(i)}
             </div>
           </div>
@@ -482,42 +520,21 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
           ) : (
             <span>다음 일정이 없습니다</span>
           )}
-          <div className="right">{status}</div>
+          <div className="right">
+            <button className="small" onClick={() => go(9, day)}>
+              오늘 순공 {duration(actual(data.records, day))}
+            </button>
+            {status}
+          </div>
         </div>
       )}
       <div className="today">
         {timeline}
         <div className="side">
-          {page === 0 && (
-            <section className="scenery">
-              <Hills />
-              <div>
-                <NotebookPen />
-                빠른 메모
-                <button title="미니 창 열기" onClick={() => editor.command('mini')}>
-                  <PictureInPicture2 />
-                </button>
-              </div>
-              <h2>
-                {pins.length ? (
-                  <button title={label(pins[0])} onClick={() => edit(pins[0])}>
-                    {dday(pins[0], today)}　{label(pins[0])}
-                  </button>
-                ) : day === today ? (
-                  '오늘의 메모'
-                ) : (
-                  dateName(day)
-                )}
-              </h2>
-              <button className="button primary" onClick={() => create('note')}>
-                <SquarePen size={16} />
-                메모 쓰기
-              </button>
-            </section>
-          )}
-          {pins.length > 1 && page === 0 && (
+          {page === 0 && <QuickTimer data={data} open={() => go(8)} />}
+          {pins.length > 0 && page === 0 && (
             <div>
-              {pins.slice(1).map((i) => (
+              {pins.map((i) => (
                 <button className="noteRow" key={i.id} onClick={() => edit(i)}>
                   <b>{dday(i, today)}</b>
                   <span>{label(i)}</span>
@@ -645,12 +662,13 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
           </button>
         </div>
         <nav>
-          {[0, 7, 1, 2, 3, 4, 5, 6].map((n) => {
+          {[0, 7, 1, 2, 8, 3, 9, 4, 5, 6].map((n) => {
             const name = pages[n]
             const Icon = icons[n]
             return (
               <button
                 key={name}
+                disabled={busy}
                 aria-label={name}
                 title={name}
                 aria-current={page === n ? 'page' : undefined}
@@ -658,6 +676,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
               >
                 <Icon />
                 <span>{name}</span>
+                {n === 8 && data.focus.session && !prefs.collapsed && <ClockFace focus={data.focus} />}
               </button>
             )
           })}
@@ -841,10 +860,13 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                 ))}
             </>
           )}
+          {page === 8 && <Studio data={data} db={db} memo={() => create('note')} />}
+          {page === 9 && <Records data={data} db={db} day={day} move={move} />}
           {page === 5 && backups}
           {page === 6 && settings}
         </div>
       </main>
+      {!draft && <Result data={data} db={db} />}
       {draft && (
         <Composer
           draft={draft}

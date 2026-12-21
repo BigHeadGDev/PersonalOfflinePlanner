@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Unit, Progress, startFocus } from './Focus'
+import { minutes } from './time'
+import { Play } from 'lucide-react'
 import { X, Trash2, ExternalLink, Plus, LockKeyhole } from 'lucide-react'
 import { editor, type Snapshot } from './editor'
 import { planned, lengthOf, exceeds, local, plus } from './plan'
@@ -85,6 +88,7 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
       : deleting
         ? { ...base.value, deleted: true }
         : { ...i, title: (linked ? db.label(i) : i.title).trim(), deleted: false }
+    if (!deleting && value.goal && !value.unit.trim()) return fail('목표 수량의 단위를 선택하세요.')
     if (!value.title) return fail('제목을 입력하세요.')
     if (!deleting && isEvent && (!i.start || !i.end || (i.allDay ? i.end < i.start : i.end <= i.start)))
       return fail('종료를 시작 이후로 설정하세요.')
@@ -495,8 +499,28 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
               )}
             </div>
           )}
+          {isTask && (
+            <>
+              <div className="fields">
+                <label>
+                  목표 수량
+                  <input
+                    aria-label="목표 수량"
+                    type="number"
+                    min={0}
+                    max={99999999}
+                    value={i.goal || ''}
+                    placeholder="선택 사항"
+                    onChange={(e) => edit({ goal: Number(e.target.value), unit: i.unit || '문제' })}
+                  />
+                </label>
+                <Unit value={i.unit} set={(unit) => edit({ unit })} />
+              </div>
+              <Progress data={data} item={i} />
+            </>
+          )}
           {isTask && already > 0 && (
-            <small>배치한 계획 {already}분 · 실제 집중 시간과 별도로 관리합니다.</small>
+            <small>배치한 계획 {minutes(already)} · 실제 집중 시간과 별도로 관리합니다.</small>
           )}
           {history.length > 0 && (
             <details className="trail">
@@ -714,6 +738,26 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
             삭제
           </button>
         )}
+        {base.revision > 0 &&
+          !deleting &&
+          !data.focus.session &&
+          i.kind !== 'note' &&
+          db.source(i).status === 'open' &&
+          !base.value.parked &&
+          JSON.stringify(i) === JSON.stringify(base.value) &&
+          !check &&
+          scope === 'one' &&
+          !group && (
+            <button
+              className="small"
+              onClick={async () => {
+                if (!(await startFocus(i.id))) close()
+              }}
+            >
+              <Play size={14} />
+              집중 시작
+            </button>
+          )}
         {slot && scope === 'one' && !deleting && base.value.status === 'open' && (
           <button className="small" disabled={busy} onClick={() => commit(true)}>
             이번 건너뛰기

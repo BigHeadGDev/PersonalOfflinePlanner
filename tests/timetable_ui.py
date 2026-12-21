@@ -159,6 +159,14 @@ def run():
             assert store.state()["timer"]["confirmed"] == 0
             assert next(i for i in items() if i["id"] == task.id)["status"] == "open"
             print("split 60+30 OK", flush=True)
+            expect(page.locator(".timeActions")).to_contain_text("계획 24시간 45분")
+            expect(page.locator(".timeActions")).to_contain_text("실제 0분")
+            tile(16, "영단어").locator(".tileBody").focus()
+            page.keyboard.press("Tab")
+            expect(page.get_by_role("tooltip")).to_contain_text("NCS 자료해석 20문제")
+            page.keyboard.press("Escape")
+            expect(page.get_by_role("tooltip")).to_have_count(0)
+            page.locator(".tileBody:focus").blur()
             shot("week")
             page.get_by_title("차콜 테마").click()
             expect(page.locator(".dark")).to_have_count(1)
@@ -167,6 +175,7 @@ def run():
             expect(page.locator(".dark")).to_have_count(0)
             button("일간").click()
             expect(page.locator(".lane")).to_have_count(1)
+            expect(page.locator(".timeActions")).to_contain_text("계획 6시간 30분")
             shot("day")
             button("주간").click()
             page.locator(".timeScroll").evaluate("(scroller) => scroller.scrollTop = 204")

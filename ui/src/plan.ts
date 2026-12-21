@@ -31,6 +31,8 @@ export type Item = {
   url: string
   link: string
   priority: 'high' | 'normal' | 'low'
+  goal: number
+  unit: string
   estimate: number
   checks: { text: string; done: boolean }[]
   remind: number | null
@@ -94,6 +96,8 @@ export function blank(kind: Kind, day: string, task?: Item): Entry {
       url: '',
       link: task?.id || '',
       priority: 'normal',
+      goal: 0,
+      unit: '',
       estimate: 0,
       checks: [],
       remind: null,

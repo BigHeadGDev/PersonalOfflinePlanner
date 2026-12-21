@@ -1,6 +1,9 @@
 import type { Display, Entry, Slot, Movement, Preview } from './plan'
 export type Preferences = { theme: 'light' | 'dark'; close_action: 'tray' | 'exit'; revision: number }
+import type { Focus, Log } from './time'
 export type Snapshot = {
+  focus: Focus
+  records: Log[]
   serial: number
   display: Display
   items: Entry[]
@@ -23,6 +26,7 @@ declare global {
     popCancel: () => void
     popMessage: (message: string) => void
     popRefresh: () => void
+    popHidden?: boolean
   }
 }
 
@@ -41,7 +45,9 @@ async function api<T>(path: string, payload?: unknown): Promise<T> {
     signal: AbortSignal.timeout(8000),
   })
   if (!response.ok) throw new Failed(response.status)
-  return response.json()
+  const data = await response.json()
+  if (data?.focus) data.focus.received = performance.now()
+  return data
 }
 
 type Model = {
@@ -56,6 +62,9 @@ type Model = {
 
 class Editor {
   hasDraft = false
+  focusDraft = false
+  sound = (volume: number) =>
+    api('sound/' + volume, {}).catch(() => this.report('알림음을 재생할 수 없습니다.'))
   private listeners = new Set<() => void>()
   private bus = new BroadcastChannel('pop-' + token)
   private pending?: Promise<boolean>
@@ -86,7 +95,7 @@ class Editor {
     window.popRefresh = this.refresh
     window.popPrepare = async () => {
       if (!this.model.data) return true
-      if (this.model.busy || this.composing || this.hasDraft) return false
+      if (this.model.busy || this.composing || this.hasDraft || this.focusDraft) return false
       this.set({ locked: true })
       return (await this.flush()) && this.model.stage === 'saved'
     }
@@ -214,7 +223,11 @@ class Editor {
     value?: string | Partial<Preferences>,
   ) => {
     if (this.model.locked || this.model.busy || !this.model.data) return
-    if (kind === 'restore' && this.hasDraft) {
+    if (kind === 'restore' && this.model.data.focus.session) {
+      this.set({ error: '진행 중인 세션을 종료한 뒤 복원하세요.' })
+      return
+    }
+    if (kind === 'restore' && (this.hasDraft || this.focusDraft)) {
       this.set({ error: '입력 중인 항목을 먼저 저장하거나 취소하세요.' })
       return
     }
@@ -289,7 +302,7 @@ class Editor {
       this.report('이 기간의 반복 일정을 불러올 수 없습니다. 날짜를 다시 선택하세요.')
     }
   }
-  update = async (path: 'item' | 'display' | 'link' | 'batch', payload: object) => {
+  update = async (path: 'focus' | 'item' | 'display' | 'link' | 'batch', payload: object) => {
     if (this.model.busy || this.model.locked) return '앞선 저장이 끝나면 다시 시도하세요.'
     this.set({ busy: true, error: '', message: '' })
     ++this.refreshId
@@ -305,6 +318,8 @@ class Editor {
       return ''
     } catch (e) {
       this.again = true
+      if (e instanceof Failed && e.status === 412)
+        return '다른 기록과 시간이 겹칩니다. 시간 구간을 확인하세요.'
       return e instanceof Failed && e.status === 409
         ? '변경 충돌이 있습니다. 최신본과 비교한 뒤 다시 저장하세요.'
         : e instanceof Failed && e.status === 422
@@ -319,6 +334,16 @@ class Editor {
     }
   }
   report = (error: string) => this.set({ error })
+  openMini = (view: 'timer' | 'memo') => {
+    // Only send the requested view. The profile's loopback origin changes on restart.
+    try {
+      localStorage.removeItem('pop-mini-view')
+      localStorage.setItem('pop-mini-view', view)
+    } catch {
+      /* Opening the window still works with browser storage disabled. */
+    }
+    return this.command('mini')
+  }
   command = async (name: 'mini' | 'main' | 'folder' | 'exit') => {
     try {
       if (!(await api<{ accepted: boolean }>('window/' + name, {})).accepted) throw new Error()
