@@ -2,7 +2,7 @@
 
 공부와 일상 일정을 한 화면에서 관리하는 Windows용 오프라인 플래너입니다. 오늘 할 일을 적고 시간대에 배치한 뒤, 일정이나 할 일 중 편한 곳에서 완료를 표시하세요. 계정이나 인터넷 연결 없이 사용할 수 있고 데이터는 PC에 저장됩니다.
 
-**개발 중 · Step 09**　일정과 실제 집중 시간, 교재 진도를 관리하고 집중 중에 적은 메모를 나중에 검색해 할 일로 연결할 수 있습니다. 공개 저장소명은 `PersonalOfflinePlanner`입니다.
+**v1.0.0 Windows x64 검수 후보**　일정과 실제 집중 시간, 교재 진도를 관리하고 집중 중에 적은 메모를 나중에 검색해 할 일로 연결할 수 있습니다. 공개 저장소명은 `PersonalOfflinePlanner`입니다.
 
 ![현재 일정과 다음 약속, 할 일과 마감일을 함께 보여 주는 오늘 화면](docs/images/study-today.png)
 
@@ -11,6 +11,24 @@
 | ![차콜 테마의 오늘 화면](docs/images/charcoal.png) | ![날짜별 일정과 마감이 표시된 월간 화면](docs/images/month.png) |
 
 위 화면은 가상 데이터로 촬영했습니다. 처음 실행하면 빈 플래너가 열립니다.
+
+## 설치와 시작
+
+아직 정식 Release를 게시하지 않았습니다. 검수 파일은 로컬 후보 폴더에 있으며 Git에서 내려받는 소스에는 포함되지 않습니다.
+
+| 선택 | 권장 사용법 |
+| --- | --- |
+| **POP-Setup-v1.0.0.exe** | 평소 사용할 PC에 권장합니다. 기본 위치는 %LOCALAPPDATA%\Programs\POP입니다. 비어 있는 전용 폴더를 직접 선택할 수 있습니다. 마침 화면에서 바로 실행 여부를 고르세요. |
+| **POP-Portable-v1.0.0.zip** | 압축을 모두 풀고 POP.exe를 실행합니다. 이동할 때는 트레이에서 완전 종료하고 폴더 전체를 옮깁니다. |
+| **SHA256SUMS.txt** | PowerShell에서 Get-FileHash -Algorithm SHA256으로 원본 파일의 해시를 대조하세요. |
+
+Windows 11 x64에서 검증했습니다. 사용자 PC에 Python이나 Node.js를 설치할 필요는 없습니다. [WebView2 Evergreen](https://developer.microsoft.com/microsoft-edge/webview2/), [Visual C++ v14 x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist), [.NET Framework 4.8](https://dotnet.microsoft.com/download/dotnet-framework/net48)을 준비하세요.
+
+**ZIP 사용 시 주의**　Edge로 내려받은 ZIP을 Windows 탐색기로 풀면 인터넷 출처 표시가 Python.Runtime.dll에 남아 시작이 차단될 수 있습니다. 이 경우 공식 출처와 해시를 확인한 뒤 설치형을 사용하세요. 시스템 보안 정책은 변경하지 마세요. 이 후보는 코드 서명이 없습니다.
+
+두 형식은 같은 Windows 계정의 %LOCALAPPDATA%\POP을 공유합니다. 포터블의 프로그램 폴더에 개인 기록을 넣지 않습니다. 다른 PC로 옮길 때는 수동 백업을 별도로 가져오세요.
+
+[처음 사용하기와 문제 해결](docs/USER_GUIDE.md) · [설치 화면과 검증](docs/STEP10.md) · [변경 기록](CHANGELOG.md) · [배포 노트 초안](docs/RELEASE_v1.0.0.md)
 
 ## 현재 기능
 
@@ -43,7 +61,25 @@
 
 [백업과 데이터 이동](docs/STEP09.md) · [복원 전 검사](docs/images/transfer-check.png) · [선택 내보내기](docs/images/transfer-csv.png) · [주간 요약](docs/images/transfer-weekly.png)
 
-**남은 검증**　첫 실사용, 장시간 상주와 설치형 배포 검증은 남아 있습니다. [개발 계획](docs/DEVELOPMENT_PLAN.md)과 [제품 명세](docs/PROJECT_SPEC.md)에서 진행 범위를 확인할 수 있습니다.
+## 사용법과 단축키
+
+오늘 화면에서 할 일을 적고 시간표에 배치하세요. 일정이나 할 일에서 집중하면 종료 후 실제 시간, 수행량과 다음 시작점을 기록할 수 있습니다. 메모에서 관련 기록을 연결하고 통계에서 계획과 실제를 비교하세요.
+
+| 앱 내부 단축키 | 동작 |
+| --- | --- |
+| N / A / M | 할 일 / 일정 / 빠른 메모 |
+| F / P / E | 집중 시작 / 일시정지·재개 / 종료 |
+| Ctrl+Enter | 빠른 메모 저장 후 복귀 |
+
+텍스트 입력 중에는 글자 단축키를 가로채지 않습니다. X는 기본적으로 트레이 대기입니다. 집중과 저장을 마치고 트레이에서 완전 종료할 수 있습니다.
+
+## 업데이트와 개인정보
+
+설정 → 프로그램 정보에서 정식 버전을 확인합니다. 시작 시 자동 확인은 기본으로 꺼져 있습니다. 켜면 하루 최대 한 번 GitHub Releases에 요청하며 IP 등 일반 네트워크 정보가 전달됩니다. 일정과 메모, 사용자 설정은 보내지 않습니다. 핵심 기능은 오프라인에서 작동합니다. 선택한 링크만 브라우저에서 열며 자동 설치는 하지 않습니다.
+
+- 업데이트 전 수동 백업을 만들고 POP를 완전히 종료합니다. 설치본은 기존 경로에서 업데이트되며 동일 버전을 실행하면 복구 설치가 됩니다. 포터블은 새 폴더에 풀어 교체합니다.
+- Windows 설정 → 앱 → 설치된 앱에서 제거합니다. 데이터와 백업은 남습니다. 삭제 방법과 추가 주의 사항은 [사용 안내](docs/USER_GUIDE.md)에 있습니다.
+- 첫 실사용, 실제 절전, 모니터 분리, 장시간 상주 및 별도 PC 검증은 남아 있습니다. 트레이 메모리 목표도 아직 초과합니다. [개발 계획](docs/DEVELOPMENT_PLAN.md)과 [제품 명세](docs/PROJECT_SPEC.md)에서 진행 범위를 확인할 수 있습니다.
 
 ## 새로 복제한 소스 실행
 
@@ -78,7 +114,7 @@ npm run build --prefix ui
 ## 개발과 검증
 
 - `ui/`는 React·TypeScript·Vite, `pop/`은 FastAPI·Uvicorn·SQLite와 pywebview·WebView2·WinForms를 사용합니다. 로컬 패키지는 PyInstaller onedir 방식입니다.
-- 테스트와 패키징에는 `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`로 추가 도구를 설치합니다. [저장·복구 검사](docs/STEP02.md), [오늘과 캘린더](docs/STEP03.md), [시간표와 반복 검증](docs/STEP04.md), [집중과 실제 기록 검증](docs/STEP05.md), [공부 관리 검증](docs/STEP06.md), [메모와 검색 검증](docs/STEP07.md), [통계와 회고 검증](docs/STEP08.md), [백업과 이동 검증](docs/STEP09.md)을 참고하세요.
+- 테스트와 패키징에는 `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`로 추가 도구를 설치합니다. [저장·복구 검사](docs/STEP02.md), [오늘과 캘린더](docs/STEP03.md), [시간표와 반복 검증](docs/STEP04.md), [집중과 실제 기록 검증](docs/STEP05.md), [공부 관리 검증](docs/STEP06.md), [메모와 검색 검증](docs/STEP07.md), [통계와 회고 검증](docs/STEP08.md), [백업과 이동 검증](docs/STEP09.md), [후보 빌드와 통합 검증](docs/STEP10.md)을 참고하세요.
 - [MIT License](LICENSE) · Copyright (c) 2026 BigHeadGDev · [외부 구성요소와 라이선스 고지](THIRD_PARTY_NOTICES.md)
 
 ## Prototype
