@@ -38,7 +38,7 @@ def run():
             page.clock.set_fixed_time(datetime.fromisoformat("2026-12-16T09:15:00+09:00"))
             page.set_default_timeout(5000)
             page.goto(api.url())
-            modal = page.locator("dialog.composer")
+            modal = page.locator("dialog.composer,dialog.quickNoteDialog")
 
             def field(name):
                 return modal.get_by_label(name, exact=name not in ["우선순위", "알림", "관련 항목"])
@@ -116,6 +116,7 @@ def run():
             commit()
             page.locator(".title .button").first.click()
             field("제목").fill("나중에 볼 메모")
+            modal.get_by_title("연결 관리").click()
             field("관련 항목").select_option(
                 index=next(
                     n
@@ -253,13 +254,14 @@ def run():
                 route.fetch()
                 route.abort()
 
-            page.route("**/api/item", lose, times=1)
+            page.route("**/api/note", lose, times=1)
             page.locator(".title .button").first.click()
             field("제목").fill("응답 유실 검증")
             modal.locator(".primary").click()
             expect(modal.get_by_role("alert")).to_be_visible()
             expect(field("제목")).to_have_value("응답 유실 검증")
-            assert not page.evaluate("window.popPrepare()")
+            modal.get_by_text("다시 시도").click()
+            expect(modal.locator(".status")).to_have_text("저장됨")
             commit()
             assert (
                 len([e for e in db.state()["items"] if e["value"]["title"] == "응답 유실 검증"])
@@ -279,7 +281,7 @@ def run():
             expect(field("제목")).to_have_value("저장 전 초안")
             modal.get_by_text("최신본 사용").click()
             expect(field("제목")).to_have_value("다른 창")
-            modal.get_by_text("취소").click()
+            modal.get_by_title("닫기").click()
             button("일정 추가").click()
             field("제목").fill("종일 일정")
             field("종일").check()

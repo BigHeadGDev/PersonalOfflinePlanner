@@ -125,15 +125,17 @@ def run():
             expect(page.locator("pre")).to_contain_text("다른 창의 최신본")
             expect(field).to_have_value("수정 중인 초안")
             shot("conflict")
-            click("내 초안으로 교체")
+            click("둘 다 보관")
             expect(status).to_contain_text("저장됨")
-            expect(second).to_have_value("수정 중인 초안")
+            expect(second).to_have_value("다른 창의 최신본")
+            assert any(e["value"]["body"]=="수정 중인 초안" for e in db.state()["items"])
+            page.locator(".noteResult").filter(has_text="다른 창의 최신본").click()
             # More edits while a response is in flight.
             page.evaluate("""() => {
               const original = window.fetch;
               window.fetch = async (...args) => {
                 const result = await original(...args);
-                if(args[0]==='/api/memo'){
+                if(args[0]==='/api/note'){
                   window.fetch = original;
                   await new Promise(resolve=>window.releaseWrite=resolve);
                 }
@@ -153,7 +155,7 @@ def run():
                 route.fetch()
                 route.abort()
 
-            page.route("**/api/memo", lose, times=1)
+            page.route("**/api/note", lose, times=1)
             field.fill("응답 유실")
             expect(status).to_contain_text("저장 실패")
             rev = db.state()["memo"]["revision"]

@@ -13,7 +13,10 @@ export type Display = {
   collapsed: boolean
   compact: boolean
 }
+export type NoteRef = { kind: 'item' | 'study' | 'session'; id: string }
+export type NoteInfo = { tags: string[]; refs: NoteRef[]; sensitive: boolean; excluded: boolean }
 export type Item = {
+  note?: NoteInfo | null
   id: string
   kind: Kind
   title: string
@@ -40,6 +43,8 @@ export type Item = {
   remind: number | null
 }
 export type Entry = {
+  created?: string
+  request?: string
   value: Item
   revision: number
   alarm: 'off' | 'pending' | 'fired' | 'read'

@@ -1,3 +1,4 @@
+import { RelatedNotes } from './NoteWriter'
 import { useState } from 'react'
 import { BookOpen, BookMarked, Play, Plus, Pencil, ArrowLeft, ChevronRight } from 'lucide-react'
 import type { Snapshot } from './editor'
@@ -259,6 +260,7 @@ export function Study({ data, db, open }: Props) {
               </div>
             ))}
           </div>
+          <RelatedNotes data={data} kind="study" id={n.id} />
           <p>완료 범위　{p.covered.length ? rangeText(p.covered) + n.unit : '미입력'}</p>
           <small>
             신규 {p.amount - p.review}
@@ -359,6 +361,7 @@ export function Study({ data, db, open }: Props) {
                       {!books.length && start(n)}
                     </div>
                   </div>
+                  <RelatedNotes data={data} kind="study" id={n.id} />
                   {books.map(bookRow)}
                 </section>
               )
@@ -449,6 +452,7 @@ export function Study({ data, db, open }: Props) {
                             .filter(Boolean)
                             .join(' · ')}
                     </small>
+                    <RelatedNotes data={data} kind="study" id={n.id} />
                     {pencil(n)}
                   </div>
                 ))}

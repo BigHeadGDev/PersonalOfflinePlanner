@@ -19,6 +19,8 @@ import {
   Plus,
   NotebookPen,
 } from 'lucide-react'
+import { MiniNotes, RelatedNotes } from './NoteWriter'
+import { related } from './notes'
 import { Hills } from './identity'
 import { editor, type Snapshot } from './editor'
 import { shift, type Item, type Catalog } from './plan'
@@ -248,7 +250,7 @@ export function QuickTimer({ data, open }: Props & { open: () => void }) {
     </section>
   )
 }
-export function MiniFocus({ data, memo, environment }: Props & { memo: ReactNode; environment: string }) {
+export function MiniFocus({ data, environment }: Props & { environment: string }) {
   const f = data.focus,
     s = f.session
   const [note, show] = useState(() => {
@@ -260,24 +262,66 @@ export function MiniFocus({ data, memo, environment }: Props & { memo: ReactNode
     }
   })
   const previous = useRef(s?.record.id)
+  const switchView = async (want: boolean, fromMain = false) => {
+    if (!(await editor.flush())) return
+    if (want) {
+      let id = ''
+      if (fromMain)
+        try {
+          id = localStorage.getItem('pop-mini-note') || ''
+        } catch {}
+      if (id) {
+        await editor.refresh()
+        if (!(await editor.choose(id, true))) return
+      } else if (s && !related(editor.get().note!, { kind: 'session', id: s.record.id })) {
+        if (!(await editor.choose())) return
+      }
+    }
+    show(want)
+  }
+  useEffect(() => {
+    if (note) void switchView(true, true)
+  }, [])
   useEffect(() => {
     const view = (e: StorageEvent) => {
-      if (e.key === 'pop-mini-view' && e.newValue) show(e.newValue === 'memo')
+      if (e.key === 'pop-mini-view' && e.newValue) void switchView(e.newValue === 'memo', true)
     }
     window.addEventListener('storage', view)
     return () => window.removeEventListener('storage', view)
-  }, [])
+  }, [data])
   useEffect(() => {
-    if (s && s.record.id !== previous.current) show(false)
+    if (s && s.record.id !== previous.current) void switchView(false)
     previous.current = s?.record.id
   }, [s?.record.id])
+  useEffect(() => {
+    const quick = (e: KeyboardEvent) => {
+      if (
+        !note &&
+        e.key.toLowerCase() === 'm' &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.isComposing &&
+        !e.repeat
+      ) {
+        e.preventDefault()
+        void switchView(true)
+      }
+    }
+    window.addEventListener('keydown', quick)
+    return () => window.removeEventListener('keydown', quick)
+  })
   useFocusKeys(data)
   return (
     <>
       <header className="miniTitle">
         <b title={s?.record.title}>POP · {s?.record.title || environment || '집중'}</b>
         <div className="row">
-          <button className="icon" title={note ? '타이머 보기' : '메모 보기'} onClick={() => show(!note)}>
+          <button
+            className="icon"
+            title={note ? '타이머 보기' : '메모 보기'}
+            onClick={() => switchView(!note)}
+          >
             {note ? <Timer /> : <NotebookPen />}
           </button>
           <button className="icon" title="메인 창 복귀" onClick={() => editor.command('main')}>
@@ -286,7 +330,7 @@ export function MiniFocus({ data, memo, environment }: Props & { memo: ReactNode
         </div>
       </header>
       {note ? (
-        memo
+        <MiniNotes close={() => show(false)} />
       ) : (
         <section className="miniClock">
           <small>
@@ -989,6 +1033,7 @@ export function Records({
                   .join(' · ') || '시간표 외 기록'}
               </small>
               {r.memo && <small>{r.memo}</small>}
+              <RelatedNotes data={data} kind="session" id={r.id} />
               {t?.goal ? <Progress data={data} item={t} /> : r.next && <small>다음 {r.next}</small>}
             </div>
             <b>{duration(deleted ? total(r.spans) : onDate(r, day))}</b>

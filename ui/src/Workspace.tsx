@@ -31,6 +31,9 @@ import { QuickTimer, Progress, Records, Studio, startFocus, Result, useFocusKeys
 import { Study, Continuation } from './StudyPage'
 import { studyTime } from './study'
 import { actual, duration } from './time'
+import { Notebook } from './Notebook'
+import { QuickNote } from './NoteWriter'
+import { info, noteTitle, refs } from './notes'
 import { Brand } from './identity'
 import { editor, type Snapshot } from './editor'
 import { Composer, type Draft } from './Composer'
@@ -89,7 +92,6 @@ type Props = {
   data: Snapshot
   dark: boolean
   environment: string
-  memo: ReactNode
   backups: ReactNode
   settings: ReactNode
   alerts: ReactNode
@@ -104,7 +106,7 @@ export async function display(data: Snapshot, v: Partial<Display>) {
   })
   if (error) editor.report(error)
 }
-export function Workspace({ data, dark, environment, memo, backups, settings, alerts, busy, status }: Props) {
+export function Workspace({ data, dark, environment, backups, settings, alerts, busy, status }: Props) {
   const [page, setPage] = useState(0)
   const [now, setNow] = useState(new Date())
   const [chosen, select] = useState('')
@@ -132,8 +134,23 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
     editor.hasDraft = true
     setDraft({ entry, epoch: data.epoch, serial: data.serial, seed })
   }
-  const edit = (i: Item) => show(byId.get(i.id)!)
+  const [quickNote, showNote] = useState(false)
+  const openNote = async (id = '') => {
+    if (!id && page === 3) {
+      window.dispatchEvent(new Event('pop-new-note'))
+      return
+    }
+    if (await editor.choose(id)) showNote(true)
+  }
+  const edit = (i: Item) => {
+    if (i.kind === 'note') void openNote(i.id)
+    else show(byId.get(i.id)!)
+  }
   const create = (kind: Kind, task?: Item) => {
+    if (kind === 'note') {
+      void openNote()
+      return
+    }
     const entry = blank(kind, day, task)
     if (task?.estimate && kind === 'event')
       entry.value.end = plus(entry.value.start, Math.max(15, task.estimate - planned(events, task.id)))
@@ -292,7 +309,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
     ? Math.ceil((new Date(next.start).getTime() - now.getTime()) / 60000)
     : 0
   const pins = visible
-    .filter((i) => i.pin && source(i).status === 'open')
+    .filter((i) => i.kind !== 'note' && i.pin && source(i).status === 'open')
     .sort((a, b) => a.start.localeCompare(b.start))
   const alarms = data.items.filter((e) => e.alarm === 'fired')
   const days = grid(day)
@@ -378,8 +395,8 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
   const noteRow = (i: Item) => (
     <button className="noteRow" key={i.id} onClick={() => edit(i)}>
       <NotebookPen size={17} />
-      <span>{i.title}</span>
-      {i.link && <Link2 size={14} />}
+      <span>{noteTitle(i)}</span>
+      {!!refs(i).length && <Link2 size={14} />}
     </button>
   )
   const filters = (values: Item[]) => (
@@ -642,14 +659,11 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                   <ArrowUpRight />
                 </button>
               </header>
-              {notes.slice(0, 3).map(noteRow)}
-              {data.memo.body && (
-                <button className="noteRow" onClick={() => go(3)}>
-                  <NotebookPen size={17} />
-                  <span>{data.memo.body.split('\n')[0]}</span>
-                </button>
-              )}
-              {!notes.length && !data.memo.body && (
+              {notes
+                .filter((n) => !info(n).sensitive)
+                .slice(0, 3)
+                .map(noteRow)}
+              {!notes.some((n) => !info(n).sensitive) && (
                 <button className="small" onClick={() => create('note')}>
                   <Plus size={16} />첫 메모 작성
                 </button>
@@ -740,14 +754,22 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
               {page < 2 && arrows(false)}
             </div>
             <div className="row">
-              <button className="button" onClick={() => create('note')}>
-                <SquarePen size={17} />
-                빠른 메모<kbd aria-hidden>M</kbd>
-              </button>
-              <button className="button primary" onClick={() => create(page === 2 ? 'task' : 'event')}>
-                <Plus size={17} />
-                {page === 2 ? '할 일' : '일정'} 추가
-              </button>
+              {page === 3 ? (
+                <button className="button primary" onClick={() => create('note')}>
+                  <Plus size={17} />새 메모<kbd aria-hidden>M</kbd>
+                </button>
+              ) : (
+                <>
+                  <button className="button" onClick={() => create('note')}>
+                    <SquarePen size={17} />
+                    빠른 메모<kbd aria-hidden>M</kbd>
+                  </button>
+                  <button className="button primary" onClick={() => create(page === 2 ? 'task' : 'event')}>
+                    <Plus size={17} />
+                    {page === 2 ? '할 일' : '일정'} 추가
+                  </button>
+                </>
+              )}
             </div>
           </header>
           {alerts}
@@ -833,22 +855,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
               {!taskList.length && empty('표시할 할 일이 없습니다.')}
             </>
           )}
-          {page === 3 && (
-            <div className="today">
-              {memo}
-              <div className="noteList">
-                <header>
-                  <h2>저장한 메모</h2>
-                  <button className="icon" title="메모 추가" onClick={() => create('note')}>
-                    <Plus />
-                  </button>
-                </header>
-                {filters(notes)}
-                {notes.filter(matches).map(noteRow)}
-                {!notes.filter(matches).length && empty('표시할 메모가 없습니다.')}
-              </div>
-            </div>
-          )}
+          {page === 3 && <Notebook data={data} />}
           {page === 4 && (
             <>
               <h2>최근 삭제한 항목</h2>
@@ -859,7 +866,7 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
                 .map(({ value: i }) => (
                   <div className="backup" key={i.id}>
                     <div>
-                      <b>{label(i)}</b>
+                      <b>{i.kind === 'note' ? noteTitle(i) : label(i)}</b>
                       <p>
                         {kinds[i.kind]}　{i.start.replace('T', ' ')}
                       </p>
@@ -879,7 +886,8 @@ export function Workspace({ data, dark, environment, memo, backups, settings, al
           {page === 6 && settings}
         </div>
       </main>
-      {!draft && <Result data={data} db={db} />}
+      {quickNote && <QuickNote close={() => showNote(false)} />}
+      {!draft && !quickNote && <Result data={data} db={db} />}
       {draft && (
         <Composer
           draft={draft}

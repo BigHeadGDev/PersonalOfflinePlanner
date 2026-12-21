@@ -1,5 +1,6 @@
-import type { Display, Entry, Slot, Movement, Preview } from './plan'
+import type { Display, Item, Entry, Slot, Movement, Preview } from './plan'
 export type Preferences = { theme: 'light' | 'dark'; close_action: 'tray' | 'exit'; revision: number }
+import { entry, newNote, defaultNote, refs, info } from './notes'
 import type { Focus, Log } from './time'
 export type Snapshot = {
   study: import('./study').Library
@@ -53,7 +54,7 @@ async function api<T>(path: string, payload?: unknown): Promise<T> {
 
 type Model = {
   data?: Snapshot
-  draft: string
+  note?: Item
   stage: 'loading' | 'saved' | 'dirty' | 'saving' | 'failed' | 'conflict'
   locked: boolean
   busy: boolean
@@ -69,12 +70,12 @@ class Editor {
   private listeners = new Set<() => void>()
   private bus = new BroadcastChannel('pop-' + token)
   private pending?: Promise<boolean>
-  private retry?: { event: string; revision: number; body: string; epoch: string }
+  private retry?: { request: string; revision: number; item: Item; epoch: string }
   private debounce?: number
   private refreshId = 0
   private composing = false
   private again = false
-  private model: Model = { draft: '', stage: 'loading', locked: false, busy: false, message: '', error: '' }
+  private model: Model = { stage: 'loading', locked: false, busy: false, message: '', error: '' }
   subscribe = (fn: () => void) => {
     this.listeners.add(fn)
     return () => {
@@ -105,6 +106,21 @@ class Editor {
     void this.refresh()
   }
 
+  private accept(data: Snapshot) {
+    const { stage, data: old, note } = this.model
+    if (!old || !note || (old.epoch !== data.epoch && stage === 'saved')) {
+      this.set({ data, note: defaultNote(data), stage: 'saved', error: '' })
+      return
+    }
+    const latest = entry(data, note.id)
+    const was = entry(old, note.id)
+    if (stage === 'saved') {
+      this.set({ data, note: latest?.value.deleted ? defaultNote(data) : (latest?.value ?? note) })
+    } else if (old.epoch !== data.epoch || latest?.revision !== was?.revision) {
+      if (this.retry && latest?.request === this.retry.request && old.epoch === data.epoch) return
+      this.conflict(data)
+    } else this.set({ data })
+  }
   refresh = async () => {
     if (this.pending || this.model.busy) {
       this.again = true
@@ -113,19 +129,9 @@ class Editor {
     const id = ++this.refreshId
     try {
       const data = await api<Snapshot>('state')
-      if (this.refreshId !== id) return
-      const { stage, data: previous } = this.model
-      if (!previous || stage === 'saved') {
-        this.set({ data, draft: data.memo.body, stage: 'saved', ...(!previous ? { error: '' } : {}) })
-      } else if (data.epoch !== previous.epoch || data.memo.revision !== previous.memo.revision) {
-        if (this.retry && data.epoch === this.retry.epoch && data.memo.event === this.retry.event) {
-          return // response lost; retry the original mutation to acknowledge it
-        }
-        this.conflict(data)
-      } else this.set({ data })
+      if (id === this.refreshId) this.accept(data)
     } catch {
-      if (id === this.refreshId)
-        this.set({ error: '저장소를 읽을 수 없습니다. 연결과 폴더 권한을 확인하세요.' })
+      if (id === this.refreshId) this.report('저장소를 읽을 수 없습니다. 연결과 폴더 권한을 확인하세요.')
     }
   }
   private conflict(data?: Snapshot) {
@@ -133,20 +139,35 @@ class Editor {
     this.retry = undefined
     this.set({ stage: 'conflict', ...(data ? { data } : {}) })
   }
-  edit = (draft: string) => {
-    if (this.model.locked || this.model.busy || !this.model.data) return
-    clearTimeout(this.debounce)
-    if (this.model.stage === 'conflict') {
-      this.set({ draft })
-      return
+  choose = async (id = '', sharedBlank = false) => {
+    if (this.model.locked || this.model.busy || !(await this.flush())) return false
+    const d = this.model.data!
+    let note = id ? entry(d, id)?.value : newNote(d)
+    if (!note && sharedBlank && /^[a-f0-9-]{36}$/.test(id) && !d.items.some((e) => e.value.id === id)) {
+      note = { ...newNote(d), id }
     }
-    this.set({ draft, stage: 'dirty', message: '' })
-    if (!this.composing) this.debounce = window.setTimeout(() => void this.flush(), 500)
+    if (!note || note.deleted) return false
+    this.set({ note, stage: 'saved', message: '' })
+    return true
+  }
+  edit = (patch: Partial<Item>) => {
+    const { note, data, locked, busy, stage } = this.model
+    if (!note || !data || locked || busy) return
+    clearTimeout(this.debounce)
+    const updated = { ...note, ...patch }
+    const empty = !this.retry && !entry(data, note.id) && !updated.body.trim() && !updated.title.trim()
+    this.set({
+      note: updated,
+      stage: stage === 'conflict' ? 'conflict' : empty ? 'saved' : 'dirty',
+      message: '',
+    })
+    if (!this.composing && this.model.stage === 'dirty')
+      this.debounce = window.setTimeout(() => void this.flush(), 500)
   }
   composition = (value: boolean) => {
     this.composing = value
     if (value) clearTimeout(this.debounce)
-    else if (this.model.stage === 'dirty') this.edit(this.model.draft)
+    else if (this.model.stage === 'dirty') this.edit({})
   }
 
   flush = (): Promise<boolean> => {
@@ -166,21 +187,37 @@ class Editor {
   }
   private async write() {
     while (true) {
-      const base = this.model.data!
+      const base = this.model.data!,
+        n = this.model.note!
       const mutation = this.retry ?? {
         epoch: base.epoch,
-        revision: base.memo.revision,
-        body: this.model.draft,
-        event: crypto.randomUUID(),
+        revision: entry(base, n.id)?.revision ?? 0,
+        item: n,
+        request: crypto.randomUUID(),
       }
       this.retry = mutation
       this.set({ stage: 'saving' })
       try {
-        const data = await api<Snapshot>('memo', mutation)
+        const result = await api<{ entry: Entry; memo: Snapshot['memo']; serial: number }>('note', mutation)
         this.retry = undefined
+        const data = {
+          ...base,
+          memo: result.memo,
+          serial: result.serial,
+          items: [result.entry, ...base.items.filter((e) => e.value.id !== n.id)],
+        }
+        if (result.serial !== base.serial + 1) {
+          data.serial = base.serial
+          this.again = true
+        }
         this.bus.postMessage('changed')
-        if (data.memo.body === this.model.draft) {
-          this.set({ data, stage: 'saved', error: '' })
+        if (this.model.note === mutation.item) {
+          this.set({
+            data,
+            stage: 'saved',
+            error: '',
+            note: result.entry.value.deleted ? defaultNote(data) : result.entry.value,
+          })
           return true
         }
         this.set({ data, stage: 'dirty' })
@@ -198,25 +235,48 @@ class Editor {
     }
   }
 
-  resolve = async (useMine: boolean) => {
-    const current = this.model.data!
+  resolve = async (copy: boolean) => {
+    if (this.model.busy || this.composing || this.model.stage !== 'conflict') return
     const latest = await api<Snapshot>('state').catch(() => null)
     if (!latest) {
-      this.set({ error: '최신본을 확인할 수 없습니다. 다시 시도하세요.' })
+      this.report('최신본을 읽지 못했습니다. 다시 시도하세요.')
       return
     }
-    if (latest.epoch !== current.epoch || latest.memo.revision !== current.memo.revision) {
+    const n = this.model.note!,
+      d = this.model.data!,
+      current = entry(latest, n.id)
+    if (!copy && (d.epoch !== latest.epoch || entry(d, n.id)?.revision !== current?.revision)) {
       this.conflict(latest)
-      this.set({ error: '최신본이 변경되었습니다. 내용을 다시 비교하세요.' })
       return
     }
-    this.set({
-      data: latest,
-      stage: useMine ? 'dirty' : 'saved',
-      error: '',
-      draft: useMine ? this.model.draft : latest.memo.body,
-    })
-    if (useMine) await this.flush()
+    if (!copy) {
+      this.set({
+        data: latest,
+        stage: 'saved',
+        note: current && !current.value.deleted ? current.value : defaultNote(latest),
+      })
+      return
+    }
+    const kept = refs(n).filter((r) =>
+      r.kind === 'item'
+        ? latest.items.some((e) => e.value.id === r.id)
+        : r.kind !== 'study' || latest.study.entries[r.id],
+    )
+    const sensitive = info(n).sensitive || !!current?.value.note?.sensitive
+    const note = {
+      ...n,
+      id: crypto.randomUUID(),
+      link: '',
+      deleted: false,
+      note: {
+        ...info(n),
+        refs: kept,
+        sensitive,
+        excluded: sensitive || info(n).excluded || !!current?.value.note?.excluded,
+      },
+    }
+    this.set({ data: latest, note, stage: 'dirty' })
+    await this.flush()
   }
 
   action = async (
@@ -260,9 +320,8 @@ class Editor {
               }
             : {}
       const data = await api<Snapshot>(kind, payload)
+      this.accept(data)
       this.set({
-        data,
-        draft: data.memo.body,
         stage: 'saved',
         message:
           kind === 'backup'
@@ -303,17 +362,20 @@ class Editor {
       this.report('이 기간의 반복 일정을 불러올 수 없습니다. 날짜를 다시 선택하세요.')
     }
   }
-  update = async (path: 'study' | 'focus' | 'item' | 'display' | 'link' | 'batch', payload: object) => {
+  update = async (
+    path: 'note-task' | 'note-link' | 'study' | 'focus' | 'item' | 'display' | 'link' | 'batch',
+    payload: object,
+  ) => {
     if (this.model.busy || this.model.locked) return '앞선 저장이 끝나면 다시 시도하세요.'
     this.set({ busy: true, error: '', message: '' })
     ++this.refreshId
     try {
-      if (!(await this.flush())) return '메모 탭의 저장 상태를 확인하세요.'
-      if (path === 'link') {
+      if (!(await this.flush()) && path !== 'focus') return '메모 탭의 저장 상태를 확인하세요.'
+      if (path === 'link' || path === 'note-link') {
         if (!(await api<{ accepted: boolean }>(path, payload)).accepted) return '브라우저를 열 수 없습니다.'
       } else {
         const data = await api<Snapshot>(path, payload)
-        this.set({ data, draft: data.memo.body, stage: 'saved' })
+        this.accept(data)
         this.bus.postMessage('changed')
       }
       return ''
@@ -340,6 +402,7 @@ class Editor {
   openMini = (view: 'timer' | 'memo') => {
     // Only send the requested view. The profile's loopback origin changes on restart.
     try {
+      localStorage.setItem('pop-mini-note', view === 'memo' ? this.model.note?.id || '' : '')
       localStorage.removeItem('pop-mini-view')
       localStorage.setItem('pop-mini-view', view)
     } catch {

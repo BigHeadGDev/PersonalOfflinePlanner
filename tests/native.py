@@ -147,7 +147,7 @@ def hook(host):
         assert again.returncode == 0
         wait(lambda: main.native.Visible)
         results["duplicate"] = True
-        click(main, ".memo header button")
+        click(main, '.noteTools button[title="미니 창 열기"]')
         wait(lambda: host.mini is not None)
         mini = host.mini
         wait(lambda: mini.evaluate_js("!!window.popPrepare"))
@@ -176,7 +176,7 @@ def hook(host):
         results["failed_exit_cancelled"] = True
         invoke(lambda: mini.native.Close())
         wait(lambda: host.mini is None)
-        click(main, ".memo header button")
+        click(main, '.noteTools button[title="미니 창 열기"]')
         wait(lambda: host.mini is not None)
         wait(lambda: host.mini.evaluate_js("!!window.popPrepare"))
         edit(main, "마지막 입력")

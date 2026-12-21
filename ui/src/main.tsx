@@ -6,19 +6,13 @@ import {
   Moon,
   Archive,
   FolderOpen,
-  NotebookPen,
   Check,
-  HardDrive,
-  PictureInPicture2,
   TriangleAlert,
   LoaderCircle,
-  Save,
   RotateCcw,
   Power,
   X,
-  Maximize2,
   CircleCheck,
-  RefreshCw,
   Monitor,
   FileCheck2,
 } from 'lucide-react'
@@ -29,8 +23,6 @@ import './styles.css'
 import { Workspace, display } from './Workspace'
 
 const mini = new URLSearchParams(location.search).has('mini')
-const stamp = (s: string) =>
-  new Date(s).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 function describe(name: string) {
   const [date, time, , kind] = name.split('-')
   return {
@@ -80,96 +72,6 @@ function Status() {
     </span>
   )
 }
-function Memo() {
-  const { data, draft, stage, locked, busy } = useEditor()
-  const input = useRef<HTMLTextAreaElement>(null)
-  return (
-    <section className="memo">
-      <header>
-        <h2>
-          <NotebookPen />
-          {mini ? '메모' : '빠른 메모장'}
-        </h2>
-        <div className="row">
-          <Status />
-          {!mini && (
-            <button className="icon" title="미니 창 열기" onClick={() => editor.openMini('memo')}>
-              <PictureInPicture2 />
-            </button>
-          )}
-        </div>
-      </header>
-      <div className="paper">
-        <textarea
-          ref={input}
-          aria-label="메모 내용"
-          value={draft}
-          placeholder="지금 떠오른 생각을 적어 두세요."
-          maxLength={100000}
-          spellCheck={false}
-          onCompositionStart={() => editor.composition(true)}
-          onCompositionEnd={() => editor.composition(false)}
-          onChange={(e) => editor.edit(e.target.value)}
-          readOnly={locked || busy}
-          onKeyDown={(e) => {
-            if (e.key === 's' && e.ctrlKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              void editor.flush()
-            }
-          }}
-        />
-        <footer>
-          <span>{draft.length.toLocaleString()}자</span>
-          <span>
-            {data?.memo.revision ? '최근 저장 ' + stamp(data.memo.updated) : '입력하면 자동 저장됩니다'}
-          </span>
-        </footer>
-      </div>
-      {stage === 'failed' && (
-        <div className="problem" role="alert">
-          <p>
-            저장하지 못했습니다. 창을 닫지 말고 폴더 권한과 남은 공간을 확인하세요. 입력은 이 창에 남아
-            있습니다.
-          </p>
-          <button className="button" onClick={() => editor.flush()}>
-            <RefreshCw />
-            다시 시도
-          </button>
-        </div>
-      )}
-      {stage === 'conflict' && (
-        <div className="problem" role="alert">
-          <b>다른 창 또는 복원 작업에서 메모가 바뀌었습니다.</b>
-          <p>위 내 초안과 아래 최신본을 비교하고 필요하면 직접 합쳐 주세요.</p>
-          <pre>{data?.memo.body || '빈 메모'}</pre>
-          <div className="row">
-            <button className="button" onClick={() => editor.resolve(false)}>
-              최신본 사용
-            </button>
-            <button className="button primary" onClick={() => editor.resolve(true)}>
-              내 초안으로 교체
-            </button>
-          </div>
-        </div>
-      )}
-      {!mini && (
-        <div className="memoFoot">
-          <span>
-            <HardDrive />이 PC에만 저장
-          </span>
-          <button
-            className="button"
-            onClick={() => editor.flush()}
-            disabled={busy || locked || stage === 'saved' || stage === 'conflict'}
-          >
-            <Save />
-            지금 저장 <kbd>Ctrl S</kbd>
-          </button>
-        </div>
-      )}
-    </section>
-  )
-}
 function Backups({ data }: { data: Snapshot }) {
   const [chosen, choose] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -184,8 +86,9 @@ function Backups({ data }: { data: Snapshot }) {
         </button>
       </header>
       <p>
-        할 일, 일정, 집중 기록, 메모와 설정을 함께 보관합니다. 복원하기 전에 다른 창의 입력을 저장하세요. 같은
-        드라이브에만 둔 사본은 디스크 고장에 대비할 수 없습니다.
+        민감한 메모와 공유 제외 항목도 포함하는 개인 복구용 전체 백업입니다. 암호화되지 않으므로 외부에
+        공유하지 마세요. 복원하기 전에 다른 창의 입력을 저장하세요. 같은 드라이브에만 둔 사본은 디스크 고장에
+        대비할 수 없습니다.
       </p>
       <div className="location">
         <FolderOpen />
@@ -429,7 +332,7 @@ function App() {
       {mini ? (
         <main>
           {alert}
-          <MiniFocus data={data} environment={environment} memo={<Memo />} />
+          <MiniFocus data={data} environment={environment} />
         </main>
       ) : (
         <Workspace
@@ -437,7 +340,6 @@ function App() {
           dark={dark}
           environment={environment}
           busy={busy || locked}
-          memo={<Memo />}
           backups={<Backups data={data} />}
           settings={<Settings data={data} />}
           status={<Status />}

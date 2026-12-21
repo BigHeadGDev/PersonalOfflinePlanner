@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { RelatedNotes } from './NoteWriter'
+import { noteTitle, related as hasNoteLink } from './notes'
 import { StudyPicker } from './StudyFields'
 import { Unit, Progress, startFocus } from './Focus'
 import { minutes } from './time'
@@ -73,7 +75,9 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
   const linked = isEvent && !!i.link
   const original = db.byId.get(i.id)
   const stale = original && original.revision !== base.revision
-  const related = db.active.filter((a) => a.link === i.id)
+  const related = db.active.filter(
+    (a) => a.link === i.id || (a.kind === 'note' && hasNoteLink(a, { kind: 'item', id: i.id })),
+  )
   useEffect(() => {
     if (error) dialog.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'center' })
   }, [error])
@@ -90,7 +94,8 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
         ? { ...base.value, deleted: true }
         : { ...i, title: (linked ? db.label(i) : i.title).trim(), deleted: false }
     if (!deleting && value.goal && !value.unit.trim()) return fail('목표 수량의 단위를 선택하세요.')
-    if (!value.title) return fail('제목을 입력하세요.')
+    if (!value.title && !(value.kind === 'note' && value.body.trim()))
+      return fail('제목 또는 메모 본문을 입력하세요.')
     if (!deleting && isEvent && (!i.start || !i.end || (i.allDay ? i.end < i.start : i.end <= i.start)))
       return fail('종료를 시작 이후로 설정하세요.')
     if (!deleting && i.url && !/^https?:\/\/[^\s]+$/i.test(i.url))
@@ -226,7 +231,7 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
                 {related.filter((a) => a.kind === 'note').length}건은 유지됩니다. 연결된 일정의 알림과 완료
                 연동은 복구할 때까지 중지됩니다.
               </p>
-              <p>{related.map(db.label).join(' · ')}</p>
+              <p>{related.map((v) => (v.kind === 'note' ? noteTitle(v) : db.label(v))).join(' · ')}</p>
             </>
           )}
         </div>
@@ -242,6 +247,7 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
             maxLength={500}
             onChange={(e) => edit({ title: e.target.value })}
           />
+          {base.revision > 0 && <RelatedNotes data={data} kind="item" id={i.id} />}
           {linked && <small>제목과 완료 상태는 연결한 할 일에서 관리합니다.</small>}
           {!isTask && (
             <label>
@@ -704,7 +710,11 @@ export function Composer({ data, draft, db, day, busy, close }: Props) {
               onChange={(e) => edit({ body: e.target.value })}
             />
           </label>
-          {related.length > 0 && <small>연결된 항목 · {related.map(db.label).join(' / ')}</small>}
+          {related.length > 0 && (
+            <small>
+              연결된 항목 · {related.map((v) => (v.kind === 'note' ? noteTitle(v) : db.label(v))).join(' / ')}
+            </small>
+          )}
         </fieldset>
       )}
       {error && (
