@@ -1,3 +1,4 @@
+import { About, StartupNotice } from './About'
 import { Backups, BackupStatus } from './Backups'
 import { MiniFocus } from './Focus'
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -188,6 +189,7 @@ function Settings({ data }: { data: Snapshot }) {
           폴더 열기
         </button>
       </div>
+      <About version={data.version} />
       <div className="setting">
         <div>
           <h3>Personal Offline Planner</h3>
@@ -263,6 +265,7 @@ function App() {
           status={<Status />}
           alerts={
             <>
+              <StartupNotice />
               {alert}{' '}
               {data.warning && (
                 <div className="notice bad">

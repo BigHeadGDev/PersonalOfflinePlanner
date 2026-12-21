@@ -47,6 +47,7 @@ declare global {
     popMessage: (message: string) => void
     popRefresh: () => void
     popHidden?: boolean
+    popIdle: () => boolean
   }
 }
 
@@ -59,7 +60,7 @@ class Failed extends Error {
     super('POP request failed')
   }
 }
-async function api<T>(path: string, payload?: unknown): Promise<T> {
+export async function api<T>(path: string, payload?: unknown): Promise<T> {
   const response = await fetch('/api/' + path, {
     method: payload === undefined ? 'GET' : 'POST',
     headers: {
@@ -69,7 +70,7 @@ async function api<T>(path: string, payload?: unknown): Promise<T> {
     body: payload instanceof File ? payload : JSON.stringify(payload),
     cache: 'no-store',
     signal: AbortSignal.timeout(
-      ['import-file', 'check-file', 'backup', 'restore', 'export'].includes(path) ? 180000 : 8000,
+      ['updates', 'import-file', 'check-file', 'backup', 'restore', 'export'].includes(path) ? 180000 : 8000,
     ),
   })
   if (!response.ok) throw new Failed(response.status, (await response.json().catch(() => ({}))).error)
@@ -135,6 +136,13 @@ class Editor {
     window.addEventListener('blur', () => {
       if (this.model.stage === 'dirty') void this.flush()
     })
+    window.popIdle = () =>
+      !this.model.busy &&
+      !this.pending &&
+      !this.composing &&
+      !this.hasDraft &&
+      !this.focusDraft &&
+      this.model.stage === 'saved'
     window.popRefresh = this.refresh
     window.popPrepare = async () => {
       if (!this.model.data) return true

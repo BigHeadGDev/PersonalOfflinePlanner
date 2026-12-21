@@ -1,0 +1,42 @@
+.aboutPop .setting,
+.aboutPop .row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.aboutPop .setting label {
+  font-weight: 600;
+  cursor: pointer;
+}
+.aboutPop input {
+  accent-color: var(--accent);
+}
+.releaseInfo {
+  padding: 18px;
+  background: var(--rail);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.releaseInfo b {
+  color: var(--accent);
+}
+.releaseInfo small {
+  display: block;
+  color: var(--dim);
+  margin-top: 5px;
+}
+.releaseInfo pre {
+  font: inherit;
+  font-size: 0.94em;
+  line-height: 1.7;
+  max-height: 13em;
+  overflow: auto;
+  white-space: pre-wrap;
+  margin: 14px 0;
+}
+.releaseInfo .row,
+.releaseInfo > button {
+  margin-top: 12px;
+}
+.settings .setting p {
+  overflow-wrap: anywhere;
+}

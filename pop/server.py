@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import archive, exports
+from . import archive, exports, updates
 from . import VERSION, schedule, focus, study, notes, review
 from datetime import date
 from .planner import Item, Display
@@ -89,6 +89,12 @@ class View(Versioned):
     display: Display
 
 
+class UpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["status", "check", "startup", "skip", "unskip", "on", "off", "page", "download"]
+    tag: str = Field(default="", max_length=20)
+
+
 class CheckFile(BaseModel):
     name: str = Field(max_length=90)
 
@@ -153,6 +159,12 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
             }
         )
         return response
+
+    updates_client = updates.Updates(store.root)
+
+    @app.post("/api/updates")
+    def update_request(request: UpdateRequest):
+        return updates_client.handle(request.action, request.tag)
 
     @app.get("/api/state")
     def state():
