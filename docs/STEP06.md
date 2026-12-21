@@ -4,7 +4,7 @@
 
 [실행 안내](../README.md) · [제품 명세](PROJECT_SPEC.md) · [개발 계획과 작업 ID](DEVELOPMENT_PLAN.md) · [Step 05 검수](STEP05.md)
 
-Step 05 E01~E09는 채택됐다. Step 06 F01~F06은 구현과 자체 검증을 마치고 사용자 검토를 기다린다. 첫 개인 실사용 검증은 미완료다.
+Step 05 E01~E09는 채택됐다. Step 06 F01~F06은 채택됐다. 첫 개인 실사용 검증은 미완료다.
 
 ## 직접 확인하기
 
