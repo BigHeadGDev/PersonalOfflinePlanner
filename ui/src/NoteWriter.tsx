@@ -187,6 +187,9 @@ export function Writer({
   const n = note!,
     d = data!,
     meta = info(n)
+  const links = refs(n).filter((r) => r.kind !== 'study' || !d.display.studyHidden)
+  const [fold, setFold] = useState<{ id: string; open: boolean }>()
+  const expanded = fold?.id === n.id ? fold.open : links.length <= 3
   const current = entry(d, n.id)
   const readonly = locked || busy
   const patch = (p: Partial<NoteInfo>) => editor.edit({ note: { ...meta, ...p } })
@@ -397,9 +400,13 @@ export function Writer({
             />
           </div>
           <div className="chips links">
-            {refs(n)
-              .filter((r) => r.kind !== 'study' || !d.display.studyHidden)
-              .map((r) => (
+            {!!links.length && (
+              <button aria-expanded={expanded} onClick={() => setFold({ id: n.id, open: !expanded })}>
+                연결 {links.length}개 · {expanded ? '접기' : '펼치기'}
+              </button>
+            )}
+            {expanded &&
+              links.map((r) => (
                 <button
                   title={refName(d, r) + ' 연결 해제'}
                   key={r.kind + r.id}

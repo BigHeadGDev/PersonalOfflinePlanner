@@ -167,6 +167,9 @@ def run():
                 expect(results.locator("mark").first).to_have_text(term)
             results.click()
             expect(area).to_have_value(row["value"]["body"])
+            folded = p.locator('.links button[aria-expanded="false"]')
+            if folded.count():
+                folded.click()
             expect(p.locator(".links")).to_contain_text("삭제됨")
             expect(p.locator(".links")).to_contain_text("보관")
             click(p, "초기화")

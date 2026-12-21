@@ -260,6 +260,11 @@
 .noteTitle:focus {
   box-shadow: 0 1px var(--accent);
 }
+.chips.links {
+  max-height: 7em;
+  overflow: auto;
+  flex-shrink: 0;
+}
 .chips.links button {
   background: var(--rail);
   color: var(--dim);
