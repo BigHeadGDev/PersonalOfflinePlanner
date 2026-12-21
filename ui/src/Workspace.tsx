@@ -763,7 +763,9 @@ export function Workspace({ data, dark, environment, backups, settings, alerts, 
               {page < 2 && arrows(false)}
             </div>
             <div className="row">
-              {page === 3 ? (
+              {page === 5 ? (
+                status
+              ) : page === 3 ? (
                 <button className="button primary" onClick={() => create('note')}>
                   <Plus size={17} />새 메모<kbd aria-hidden>M</kbd>
                 </button>

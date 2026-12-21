@@ -1,20 +1,18 @@
+import { Backups, BackupStatus } from './Backups'
 import { MiniFocus } from './Focus'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Sun,
   Moon,
-  Archive,
   FolderOpen,
   Check,
   TriangleAlert,
   LoaderCircle,
-  RotateCcw,
   Power,
   X,
   CircleCheck,
   Monitor,
-  FileCheck2,
 } from 'lucide-react'
 import { editor, type Snapshot } from './editor'
 import { Brand } from './identity'
@@ -23,28 +21,6 @@ import './styles.css'
 import { Workspace, display } from './Workspace'
 
 const mini = new URLSearchParams(location.search).has('mini')
-function describe(name: string) {
-  const [date, time, , kind] = name.split('-')
-  return {
-    at:
-      date.slice(0, 4) +
-      '. ' +
-      date.slice(4, 6) +
-      '. ' +
-      date.slice(6) +
-      '　' +
-      time.slice(0, 2) +
-      ':' +
-      time.slice(2, 4) +
-      ':' +
-      time.slice(4),
-    label: kind.startsWith('manual')
-      ? '수동 백업'
-      : kind.startsWith('restore')
-        ? '복원 직전'
-        : '버전 이전 전',
-  }
-}
 function useEditor() {
   return useSyncExternalStore(editor.subscribe, editor.get)
 }
@@ -70,93 +46,6 @@ function Status() {
             conflict: '변경 충돌',
           }[stage]}
     </span>
-  )
-}
-function Backups({ data }: { data: Snapshot }) {
-  const [chosen, choose] = useState('')
-  const dialog = useRef<HTMLDialogElement>(null)
-  const { busy } = useEditor()
-  return (
-    <div className="storage">
-      <header>
-        <h2>로컬 백업</h2>
-        <button className="button primary" disabled={busy} onClick={() => editor.action('backup')}>
-          <Archive />
-          수동 백업
-        </button>
-      </header>
-      <p>
-        민감한 메모와 공유 제외 항목도 포함하는 개인 복구용 전체 백업입니다. 암호화되지 않으므로 외부에
-        공유하지 마세요. 복원하기 전에 다른 창의 입력을 저장하세요. 같은 드라이브에만 둔 사본은 디스크 고장에
-        대비할 수 없습니다.
-      </p>
-      <div className="location">
-        <FolderOpen />
-        <div>
-          <b>백업 위치</b>
-          <p>{data.path}\\backups</p>
-        </div>
-        <button className="button" onClick={() => editor.command('folder')}>
-          상위 폴더 열기
-        </button>
-      </div>
-      <h3>
-        백업 기록 <small>{data.backups.length}개</small>
-      </h3>
-      {data.backups.length === 0 && (
-        <div className="empty">
-          <Archive size={32} />
-          <h3>아직 백업이 없습니다.</h3>
-          <p>수동 백업을 만들면 여기서 복원할 수 있습니다.</p>
-        </div>
-      )}
-      {data.backups.map((name) => (
-        <div className="backup" key={name}>
-          <FileCheck2 />
-          <div>
-            <b>{describe(name).label}</b>
-            <p>{describe(name).at}</p>
-          </div>
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() => {
-              choose(name)
-              dialog.current?.showModal()
-            }}
-          >
-            <RotateCcw />
-            복원
-          </button>
-        </div>
-      ))}
-      <dialog ref={dialog} aria-label="복원 확인">
-        <h2>이 백업으로 복원할까요?</h2>
-        {chosen && (
-          <p>
-            {describe(chosen).at} · {describe(chosen).label}
-          </p>
-        )}
-        <p>
-          현재 할 일, 일정, 집중 기록, 메모와 설정을 선택한 시점의 내용으로 바꿉니다. 파일을 검증하고 복원
-          직전 백업을 만든 뒤 진행합니다.
-        </p>
-        <footer>
-          <button className="button" onClick={() => dialog.current?.close()}>
-            취소
-          </button>
-          <button
-            className="button primary"
-            onClick={() => {
-              dialog.current?.close()
-              void editor.action('restore', chosen)
-            }}
-          >
-            확인하고 복원
-          </button>
-        </footer>
-      </dialog>
-    </div>
   )
 }
 function Settings({ data }: { data: Snapshot }) {
@@ -288,6 +177,7 @@ function Settings({ data }: { data: Snapshot }) {
         <span>꺼짐</span>
       </div>
       <h2>로컬 데이터</h2>
+      <BackupStatus data={data} />
       <div className="setting">
         <div>
           <h3>저장 위치</h3>

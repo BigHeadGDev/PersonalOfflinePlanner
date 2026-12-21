@@ -1,0 +1,402 @@
+.vault {
+  container-type: inline-size;
+}
+.vaultTabs,
+.vault > header,
+.vault .row,
+.automatic,
+.automatic label,
+.vaultFolder,
+.vaultRow,
+.vaultStats,
+.vaultCounts,
+.selectionTop,
+.summaryWeek,
+.transferGrid label,
+.savedFile,
+.privacyHint,
+.exportPreview footer,
+.exportPreview header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.vaultTabs {
+  border-bottom: 1px solid var(--line);
+  gap: 20px;
+  margin: 0 0 26px;
+}
+.vaultTabs button {
+  border-radius: 0;
+  color: var(--dim);
+  border-bottom: 3px solid transparent;
+  padding: 6px 3px 13px;
+}
+.vaultTabs button[aria-pressed='true'] {
+  font-weight: 650;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.vaultTabs svg {
+  height: 17px;
+}
+.vault > header > div:first-child {
+  flex: 1;
+  min-width: 15em;
+}
+.vault > header p,
+.vault > p,
+.selectRows p,
+.vaultDialog p,
+.vaultStats span,
+.privacyHint,
+.vaultFolder p {
+  color: var(--dim);
+  font-size: 0.92em;
+  line-height: 1.65;
+  margin-top: 6px;
+}
+.vault .button {
+  font-size: 0.95em;
+  padding: 0 14px;
+  min-height: 39px;
+}
+.backupStatus {
+  padding: 22px 0 12px;
+}
+.vaultStats {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  padding-block: 17px;
+  border-block: 1px solid var(--line);
+  gap: 0;
+}
+.vaultStats > div {
+  padding-left: clamp(15px, 2vw, 36px);
+  border-left: 1px solid var(--line);
+}
+.vaultStats > div:first-child {
+  padding-left: 0;
+  border: none;
+}
+.vaultStats strong,
+.vaultStats small {
+  display: block;
+}
+.vaultStats strong {
+  font-size: 1.28em;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  margin: 3px 0;
+}
+.vaultStats > div:first-child strong,
+.vaultFolder svg,
+.vaultRow svg,
+.vaultDialog svg,
+.privacyHint svg,
+.savedFile {
+  color: var(--accent);
+}
+.automatic {
+  margin: 16px 0 5px;
+  gap: 9px 30px;
+}
+.automatic label,
+.transferGrid label {
+  gap: 8px;
+  font-size: 0.95em;
+}
+.automatic select,
+.vault select {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 7px 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.vaultFolder {
+  background: var(--rail);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-top: 10px;
+}
+.vaultFolder > div {
+  flex: 1;
+  min-width: 12em;
+}
+.vaultFolder p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.vaultList {
+  margin: 27px 0 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.vaultRow {
+  font-size: 0.94em;
+  min-height: 57px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--sub);
+}
+.vaultRow b {
+  min-width: 6em;
+}
+.vaultRow span {
+  min-width: 12.5em;
+  font-variant-numeric: tabular-nums;
+}
+.vaultRow small {
+  min-width: 5em;
+  text-align: right;
+}
+.vaultRow code {
+  color: var(--muted);
+  font-size: 0.9em;
+  word-break: break-all;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.vaultRow button {
+  margin-left: auto;
+}
+.vaultDialog {
+  width: min(95vw, 550px);
+  max-height: 92vh;
+  overflow: auto;
+}
+.vaultDialog p {
+  margin: 14px 0;
+}
+.vaultDialog [role='alert'],
+.transferGrid [role='alert'] {
+  color: var(--warning);
+}
+.vaultCounts {
+  background: var(--rail);
+  padding: 14px;
+  border-radius: 8px;
+  justify-content: space-around;
+  font-size: 0.93em;
+}
+.vaultCounts b {
+  display: block;
+  font-size: 1.18em;
+}
+.vaultDialog .vaultPath {
+  overflow-wrap: anywhere;
+}
+.transferGrid {
+  display: grid;
+  grid-template-columns: minmax(22em, 2fr) minmax(0, 3fr);
+  gap: clamp(18px, 3cqw, 40px);
+  margin-top: 24px;
+}
+.transferGrid fieldset,
+.exportPreview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.formatGrid,
+.rangeLine {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.formatGrid button {
+  border: 1px solid var(--line);
+  font-size: 0.92em;
+  min-height: 39px;
+}
+.formatGrid button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--mid);
+  font-weight: 650;
+}
+.rangeLine label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  color: var(--dim);
+}
+.rangeLine input {
+  width: 100%;
+}
+.selectionTop,
+.summaryWeek {
+  justify-content: space-between;
+}
+.selectRows {
+  overflow: auto;
+  max-height: 12.4em;
+  scrollbar-width: thin;
+  margin-top: -10px;
+  border-block: 1px solid var(--line);
+}
+.selectRows label {
+  padding: 8px 2px;
+  flex-wrap: nowrap;
+  cursor: pointer;
+  border-bottom: 1px solid var(--sub);
+}
+.selectRows label:hover {
+  background: var(--hover);
+}
+.selectRows span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selectRows input {
+  flex: none;
+}
+.selectRows p {
+  margin: 18px 0;
+}
+.exportPreview {
+  background: var(--rail);
+  padding: 20px;
+  border-radius: 12px;
+}
+.exportPreview pre,
+.placeholder {
+  flex: 1;
+  background: var(--panel);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  min-height: 200px;
+  margin: 0;
+  padding: 18px;
+  overflow: auto;
+  max-height: 56vh;
+}
+.exportPreview pre {
+  font: inherit;
+  font-size: 0.92em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.72;
+  scrollbar-width: thin;
+}
+.placeholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  color: var(--dim);
+  font-size: 0.9em;
+  text-align: center;
+}
+.exportPreview footer,
+.savedFile {
+  justify-content: space-between;
+  margin: 0;
+}
+.exportPreview footer button {
+  background: var(--panel);
+}
+.privacyHint {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.privacyHint svg {
+  margin-top: 3px;
+}
+.summaryWeek {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px;
+}
+.transferGrid small {
+  line-height: 1.6;
+}
+@container (max-width:54em) {
+  .transferGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vaultRow code {
+    display: none;
+  }
+}
+@container (max-width:41em) {
+  .vaultTabs {
+    gap: 9px;
+  }
+  .vaultTabs button {
+    font-size: 0.89em;
+  }
+  .vaultTabs svg,
+  .vaultRow > svg {
+    display: none;
+  }
+  .vaultRow {
+    gap: 6px;
+  }
+  .vaultRow b {
+    min-width: 5.4em;
+  }
+  .vaultRow small {
+    min-width: auto;
+  }
+  .vaultRow span {
+    min-width: 0;
+  }
+  .vault .button {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 840px) {
+  .vaultStats {
+    grid-template-columns: 1fr 1fr;
+    gap: 15px 0;
+  }
+  .vaultStats > div:first-child {
+    grid-column: span 2;
+  }
+  .vaultStats > div:nth-child(2) {
+    padding-left: 0;
+    border: 0;
+  }
+  .vaultStats strong {
+    font-size: 1.12em;
+  }
+}
+@container (max-width:30em) {
+  .vaultRow {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+  }
+  .vaultRow span {
+    grid-column: 1/3;
+    grid-row: 2;
+  }
+  .vaultRow small {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .vaultRow button {
+    grid-row: 1/3;
+    grid-column: 3;
+  }
+  .rangeLine {
+    grid-template-columns: 1fr;
+  }
+  .vaultTabs {
+    gap: 5px;
+  }
+}

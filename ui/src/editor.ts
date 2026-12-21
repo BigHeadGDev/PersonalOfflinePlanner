@@ -3,7 +3,23 @@ export type Preferences = { theme: 'light' | 'dark'; close_action: 'tray' | 'exi
 import { entry, newNote, defaultNote, refs, info } from './notes'
 import type { Focus, Log } from './time'
 export type Reflection = { week: string; good: string; delayed: string; adjust: string }
+export type RestoreProof = {
+  name: string
+  epoch: string
+  serial: number
+  revision: number
+  prefs_rev: number
+  fingerprint: string
+}
 export type Snapshot = {
+  backupInfo: {
+    dbSize: number
+    last: string
+    failure: string
+    autoDay: string
+    schema: number
+    sizes: Record<string, number>
+  }
   reviews: Record<string, { value: Reflection; revision: number }>
   study: import('./study').Library
   focus: Focus
@@ -36,24 +52,47 @@ declare global {
 
 const token = location.hash.slice(1)
 class Failed extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    public code = '',
+  ) {
     super('POP request failed')
   }
 }
 async function api<T>(path: string, payload?: unknown): Promise<T> {
   const response = await fetch('/api/' + path, {
     method: payload === undefined ? 'GET' : 'POST',
-    headers: { 'X-POP': token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    headers: {
+      'X-POP': token,
+      'Content-Type': payload instanceof File ? 'application/octet-stream' : 'application/json',
+    },
+    body: payload instanceof File ? payload : JSON.stringify(payload),
     cache: 'no-store',
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(
+      ['import-file', 'check-file', 'backup', 'restore', 'export'].includes(path) ? 180000 : 8000,
+    ),
   })
-  if (!response.ok) throw new Failed(response.status)
+  if (!response.ok) throw new Failed(response.status, (await response.json().catch(() => ({}))).error)
   const data = await response.json()
   if (data?.focus) data.focus.received = performance.now()
   return data
 }
 
+export function issue(code: string) {
+  return (
+    (
+      {
+        permission: '폴더나 파일에 접근할 수 없습니다. 권한을 확인하세요.',
+        space: '디스크 여유 공간이 부족합니다. 공간을 확보한 뒤 다시 시도하세요.',
+        newer: '더 새로운 DB 버전입니다. 호환되는 POP에서 복원하세요.',
+        invalid: '백업이 손상되었거나 POP 형식과 맞지 않습니다.',
+        missing: '파일을 찾을 수 없습니다. 목록을 새로 확인하세요.',
+        io: '파일을 처리할 수 없습니다. 경로와 쓰기 권한을 확인하세요.',
+        conflict: '기록이나 파일이 변경되었습니다. 최신 상태에서 다시 확인하세요.',
+      } as Record<string, string>
+    )[code] || '처리 결과를 확인할 수 없습니다. 저장 상태와 폴더를 확인하세요.'
+  )
+}
 type Model = {
   data?: Snapshot
   note?: Item
@@ -281,9 +320,38 @@ class Editor {
     await this.flush()
   }
 
+  transfer = async <T>(
+    path: 'import-file' | 'check-file' | 'export',
+    value: object,
+  ): Promise<T | undefined> => {
+    if (this.model.busy || this.model.locked) return
+    this.set({ busy: true, error: '', message: '' })
+    ++this.refreshId
+    try {
+      if (!(await this.flush())) {
+        this.report('먼저 메모 저장 상태를 확인하세요.')
+        return
+      }
+      const result = await api<T>(path, value)
+      if (path === 'import-file') {
+        this.again = true
+        this.bus.postMessage('changed')
+      }
+      return result
+    } catch (e) {
+      this.report(issue(e instanceof Failed ? e.code : ''))
+      this.again = true
+    } finally {
+      this.set({ busy: false })
+      if (this.again) {
+        this.again = false
+        void this.refresh()
+      }
+    }
+  }
   action = async (
     kind: 'backup' | 'restore' | 'preferences' | 'ack',
-    value?: string | Partial<Preferences>,
+    value?: RestoreProof | Partial<Preferences>,
   ) => {
     if (this.model.locked || this.model.busy || !this.model.data) return
     if (kind === 'restore' && this.model.data.focus.session) {
@@ -302,7 +370,6 @@ class Editor {
         this.set({ error: '메모 저장 상태를 먼저 확인하세요.' })
         return
       }
-      const d = this.model.data!
       const payload =
         kind === 'preferences'
           ? {
@@ -313,13 +380,7 @@ class Editor {
               ...(value as Partial<Preferences>),
             }
           : kind === 'restore'
-            ? {
-                name: value,
-                epoch: d.epoch,
-                revision: d.memo.revision,
-                prefs_rev: d.prefs.revision,
-                serial: before.serial,
-              }
+            ? value
             : {}
       const data = await api<Snapshot>(kind, payload)
       this.accept(data)
@@ -334,15 +395,7 @@ class Editor {
       })
       this.bus.postMessage('changed')
     } catch (e) {
-      const code = e instanceof Failed ? e.status : 0
-      this.set({
-        error:
-          code === 409
-            ? '다른 창에서 변경했습니다. 최신 상태를 확인한 뒤 다시 시도하세요.'
-            : code === 422
-              ? '백업이 손상되었거나 호환되지 않습니다. 원본을 유지했습니다.'
-              : '요청 결과를 확인할 수 없습니다. 폴더 권한과 디스크 공간을 확인하세요.',
-      })
+      this.report(issue(e instanceof Failed ? e.code : ''))
       this.again = true
     } finally {
       this.set({ busy: false })
@@ -412,7 +465,7 @@ class Editor {
     }
     return this.command('mini')
   }
-  command = async (name: 'mini' | 'main' | 'folder' | 'exit') => {
+  command = async (name: 'mini' | 'main' | 'folder' | 'exports' | 'backups' | 'exit') => {
     try {
       if (!(await api<{ accepted: boolean }>('window/' + name, {})).accepted) throw new Error()
     } catch {

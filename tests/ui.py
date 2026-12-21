@@ -96,7 +96,7 @@ def run():
             print("read-only, cancel exit, retry OK", flush=True)
             click("백업 및 복원")
             shot("backups")
-            click("복원")
+            click("검사 및 복원")
             click("확인하고 복원")
             expect(page.locator(".notice")).to_contain_text("복원했습니다")
             assert len(db.list_backups()) == 2
