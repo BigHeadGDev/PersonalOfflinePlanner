@@ -28,6 +28,8 @@ class Model(BaseModel):
 
 
 class Display(Model):
+    autoBackup: bool = True
+    autoKeep: int = Field(default=14, ge=1, le=90)
     weekStart: int = Field(default=1, ge=0, le=6)
     timeFormat: Literal["units", "clock"] = "units"
     studyHidden: bool = False

@@ -3,6 +3,8 @@ export const statuses = { open: '진행 중', done: '완료', hold: '보류', ca
 export const colors = { green: '녹색', blue: '청색', purple: '보라', gold: '황토', red: '적갈색' }
 export type Kind = keyof typeof kinds
 export type Display = {
+  autoBackup: boolean
+  autoKeep: number
   weekStart: number
   timeFormat: 'units' | 'clock'
   studyHidden: boolean

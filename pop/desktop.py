@@ -133,6 +133,7 @@ def run(profile, test_hook=None):
                     if store.expanded_day != today and store.expand(today):
                         self.refresh()
                     count, due = store.reminders(datetime.now())
+                    store.queue_auto()
                     if due is None and store.has_repeats():
                         from datetime import timedelta
 
@@ -166,6 +167,7 @@ def run(profile, test_hook=None):
                 self.pacer.Stop()
                 try:
                     event = store.pulse()
+                    store.queue_auto()
                     if event:
                         self.focus_changed(event)
                     else:
@@ -235,6 +237,7 @@ def run(profile, test_hook=None):
                     event = store.control(
                         info["epoch"], info["focus"]["revision"], str(uuid4()), Command(action=op)
                     )
+                    store.queue_auto()
                     self.focus_changed(event)
                 except Exception:
                     self.notify_error("현재 집중 상태를 확인하세요.")
@@ -261,6 +264,9 @@ def run(profile, test_hook=None):
                         target=chime, args=(int(action.split(":")[1]),), daemon=True
                     ).start()
                     return True
+                if action == "backup-changed":
+                    self.post(self.refresh)
+                    return True
                 if action == "reschedule":
                     self.post(self.schedule)
                     return True
@@ -272,6 +278,8 @@ def run(profile, test_hook=None):
                         "main": self.from_mini,
                         "exit": self.exit,
                         "folder": lambda: os.startfile(store.root),
+                        "backups": lambda: os.startfile(store.backups),
+                        "exports": lambda: os.startfile(store.root / "exports"),
                     }[action]
                 )
                 return True
@@ -594,6 +602,7 @@ def run(profile, test_hook=None):
                 background_color="#fdfcf8",
             )
             host.main.events.before_show += host.setup
+            store.enable_auto(lambda: host.command("backup-changed"))
             webview.start(
                 test_hook,
                 args=(host,) if test_hook else None,

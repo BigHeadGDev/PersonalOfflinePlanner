@@ -7,6 +7,13 @@
 /out/
 **/WebView2/
 **/backups/
+/exports/
+**/backup-status.json
+POP-sessions-*.csv
+POP-tasks-*.csv
+POP-notes-*.md
+POP-reviews-*.md
+POP-weekly-*.md
 **/logs/
 *.popbak
 **/.running
@@ -23,7 +30,6 @@
 .env*
 /dist/
 /build/
-/backups/
 /data/
 /local/
 *.exe

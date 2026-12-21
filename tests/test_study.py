@@ -102,7 +102,7 @@ class StudyTests(unittest.TestCase):
         dest = self.db.root / "before"
         unpack(self.db.backups / self.db.list_backups()[0], dest)
         self.assertEqual(verify(dest, allow_old=True), 5)
-        self.assertEqual(verify(self.db.live), 8)
+        self.assertEqual(verify(self.db.live), 9)
         state = self.db.state()
         self.assertEqual(state["records"], [log.model_dump()])
         self.assertEqual(state["items"][0]["value"], task.model_dump())
@@ -231,4 +231,4 @@ class StudyTests(unittest.TestCase):
         for updates in ({"unit": "장"}, {"size": 19}, {"parent": self.school}):
             with self.assertRaises(ValueError):
                 self.write(entry=self.book.model_copy(update=updates))
-        self.assertEqual(verify(self.db.live), 8)
+        self.assertEqual(verify(self.db.live), 9)

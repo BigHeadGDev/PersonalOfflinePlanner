@@ -46,7 +46,7 @@ class ReviewTests(TestCase):
         path = db.root / "v7"
         unpack(db.backups / db.list_backups()[0], path)
         self.assertEqual(verify(path, allow_old=True), 7)
-        self.assertEqual(verify(db.live), 8)
+        self.assertEqual(verify(db.live), 9)
         self.assertEqual(db.state()["display"]["weekStart"], 1)
         self.assertIn(n.model_dump(), [e["value"] for e in db.state()["items"]])
         self.assertEqual(db.state()["reviews"], {})

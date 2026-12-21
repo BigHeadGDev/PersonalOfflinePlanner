@@ -105,7 +105,7 @@ def make_task(db, key, revision, task_id, title, now, conflict):
 
 
 def shareable(item):
-    """Only for future external exports. Private recovery uses the entire database."""
+    """Only for selected exports. Private recovery uses the entire database."""
     return (
         item.kind == "note"
         and not item.deleted

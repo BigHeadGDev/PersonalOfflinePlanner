@@ -1,6 +1,8 @@
 """Per-launch loopback listener. No public docs, CORS, URL credentials or request logging."""
 
+import tempfile
 import secrets
+from starlette.concurrency import run_in_threadpool
 import socket
 import threading
 import time
@@ -14,6 +16,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import archive, exports
 from . import VERSION, schedule, focus, study, notes, review
 from datetime import date
 from .planner import Item, Display
@@ -86,7 +89,12 @@ class View(Versioned):
     display: Display
 
 
+class CheckFile(BaseModel):
+    name: str = Field(max_length=90)
+
+
 class Restore(Versioned):
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     serial: int = Field(ge=0)
     prefs_rev: int = Field(ge=0)
     name: str = Field(max_length=90)
@@ -107,6 +115,21 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
                 return Response(status_code=403)
         try:
             response = await call_next(request)
+            if response.status_code == 200 and request.url.path in {
+                "/api/note",
+                "/api/item",
+                "/api/study",
+                "/api/preferences",
+                "/api/restore",
+                "/api/display",
+                "/api/note-task",
+                "/api/memo",
+                "/api/focus",
+                "/api/review",
+                "/api/batch",
+                "/api/range",
+            }:
+                await run_in_threadpool(store.queue_auto)
         except focus.Overlap:
             response = JSONResponse({"error": "overlap"}, status_code=412)
         except (ValueError, OverflowError):
@@ -115,10 +138,10 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
             response = JSONResponse({"error": "conflict"}, status_code=409)
         except InvalidData as exc:
             log_failure(store.root, "verify", exc)
-            response = JSONResponse({"error": "invalid"}, status_code=422)
+            response = JSONResponse({"error": archive.error_code(exc)}, status_code=422)
         except Exception as exc:
             log_failure(store.root, "request", exc)
-            response = JSONResponse({"error": "io"}, status_code=503)
+            response = JSONResponse({"error": archive.error_code(exc)}, status_code=503)
         response.headers.update(
             {
                 "Cache-Control": "no-store",
@@ -284,9 +307,38 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
             store.backup()
             return state()
 
+    @app.post("/api/check-file")
+    def check_file(data: CheckFile):
+        return store.preflight(data.name)
+
+    @app.post("/api/import-file")
+    async def import_file(request: Request):
+        # An explicit file picker supplies bytes only. Do not use client paths.
+        size = int(request.headers.get("content-length", "0"))
+        if size <= 0 or request.headers.get("content-type") != "application/octet-stream":
+            raise InvalidData()
+        archive.reserve(store.root, size)
+        with tempfile.TemporaryDirectory(dir=store.root) as tmp:
+            incoming = Path(tmp) / "incoming"
+            with incoming.open("xb") as out:
+                async for chunk in request.stream():
+                    size -= len(chunk)
+                    if size < 0:
+                        raise InvalidData()
+                    await run_in_threadpool(out.write, chunk)
+            if size:
+                raise InvalidData()
+            return await run_in_threadpool(store.preflight, incoming=incoming)
+
+    @app.post("/api/export")
+    def export_file(data: exports.Selection):
+        return exports.process(store, data)
+
     @app.post("/api/restore")
     def restore(data: Restore):
-        store.restore(data.name, str(data.epoch), data.revision, data.prefs_rev, data.serial)
+        store.restore(
+            data.name, str(data.epoch), data.revision, data.prefs_rev, data.serial, data.fingerprint
+        )
         command("reschedule")
         command("focus")
         return state()
@@ -297,7 +349,9 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
         return state()
 
     @app.post("/api/window/{action}")
-    def window(action: Literal["mini", "main", "folder", "exit"]):
+    def window(action: Literal["mini", "main", "folder", "backups", "exports", "exit"]):
+        if action in ("backups", "exports"):
+            archive.directory(store.root, action, create=True)
         return {"accepted": command(action)}
 
     app.mount("/", StaticFiles(directory=ui, html=True))

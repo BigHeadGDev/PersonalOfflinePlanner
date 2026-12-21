@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
-import re
-import shutil
 import sqlite3
 import tempfile
 import threading
@@ -15,11 +12,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from . import archive
+from .archive import extract as extract_payload, InvalidData, MAGIC as MAGIC, NewerVersion
 from . import VERSION, planner, schedule, focus, study, notes, review
 
 APP_ID = 0x504F5001
-SCHEMA = 8
-MAGIC = b"POP backup v1\n"
+SCHEMA = 9
 NOTE_SQL = """CREATE TABLE memo (
     id TEXT PRIMARY KEY NOT NULL,
     body TEXT NOT NULL,
@@ -44,10 +42,6 @@ GUARD_SQL = """CREATE TABLE checkpoint (
 
 class Conflict(Exception):
     """The editor must compare its draft with a new snapshot."""
-
-
-class InvalidData(Exception):
-    """Do not change a database with an unknown shape or failed integrity check."""
 
 
 def utc():
@@ -88,7 +82,9 @@ def verify(path: Path, *, allow_old=False):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
             raise InvalidData()
-        if version != SCHEMA and not (allow_old and version in (1, 2, 3, 4, 5, 6, 7)):
+        if version > SCHEMA:
+            raise NewerVersion()
+        if version != SCHEMA and not (allow_old and 1 <= version < SCHEMA):
             raise InvalidData()
         actual = dict(db.execute("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
         expected = {"memo": NOTE_SQL}
@@ -152,15 +148,31 @@ def promote(candidate: Path, live: Path):
 
 
 def unpack(archive: Path, candidate: Path):
-    with archive.open("rb") as data, candidate.open("xb") as target:
-        if data.read(len(MAGIC)) != MAGIC:
-            raise InvalidData()
-        digest = data.read(32)
-        shutil.copyfileobj(data, target)
-    with candidate.open("rb") as data:
-        if hashlib.file_digest(data, "sha256").digest() != digest:
-            raise InvalidData()
-    verify(candidate, allow_old=True)
+    info, fingerprint = extract_payload(archive, candidate)
+    try:
+        schema = verify(candidate, allow_old=True)
+    except sqlite3.DatabaseError as exc:
+        if getattr(exc, "sqlite_errorcode", None) in (sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR):
+            raise
+        raise InvalidData() from exc
+    if info is not None and info["schema"] != schema:
+        raise InvalidData()
+    return dict(
+        schema=schema,
+        format=2 if info else 1,
+        app=info["app"] if info else "",
+        created=info["created"] if info else "",
+        fingerprint=fingerprint,
+    )
+
+
+def install_backup_settings(db):
+    # v8 clients reject unknown JSON keys. Advance the format before writing
+    # preferences, and only upgrade an existing user's DB on a verified copy.
+    row = db.execute("SELECT body FROM display").fetchone()
+    settings = planner.Display.model_validate_json(row[0])
+    db.execute("UPDATE display SET body=?", (settings.model_dump_json(),))
+    db.execute("PRAGMA user_version=9")
 
 
 def migrate_copy(candidate: Path):
@@ -180,8 +192,10 @@ def migrate_copy(candidate: Path):
                 study.install(db)
             if version < 7:
                 notes.install(db)
-            schedule.install_origins(db)
-            review.install(db)
+            if version < 8:
+                schedule.install_origins(db)
+                review.install(db)
+            install_backup_settings(db)
     verify(candidate)
 
 
@@ -207,9 +221,14 @@ class Store:
         self.epoch = str(uuid4())
         self.warning = False
         self.clock = focus.Clock()
+        self.status = archive.Status(self.root)
+        self._watch = None
+        self._auto_job = None
+        self._observed = None
 
     def open(self):
-        self.backups.mkdir(parents=True, exist_ok=True)
+        self.root.mkdir(parents=True, exist_ok=True)
+        archive.directory(self.root, "backups", create=True)
         self.warning = self.marker.exists()
         if not self.live.exists():
             # A missing live file in an existing profile must not silently replace records.
@@ -228,6 +247,7 @@ class Store:
                     notes.install(db)
                     schedule.install_origins(db)
                     review.install(db)
+                    install_backup_settings(db)
                 verify(new)
                 promote(new, self.live)
         else:
@@ -248,22 +268,115 @@ class Store:
 
     def close(self):
         with self.lock:
+            if self._auto_job:
+                self._auto_job.cancel()
             self.interrupt()
+            if self._watch:
+                self._watch = None
+                self.automatic()
             self.marker.unlink(missing_ok=True)
 
+    def enable_auto(self, notify):
+        self._observed = self.live.stat().st_mtime_ns
+        self._watch = notify
+
+    def queue_auto(self):
+        # One delayed check per burst of writes, no background polling.
+        with self.lock:
+            if self._watch and not self._auto_job:
+                try:
+                    stamp = self.live.stat().st_mtime_ns
+                    if (
+                        stamp == self._observed
+                        or self.status.auto_day == datetime.now().date().isoformat()
+                    ):
+                        self._observed = stamp
+                        return
+                except OSError:
+                    pass
+                self._auto_job = threading.Timer(15, self._automatic_tick)
+                self._auto_job.daemon = True
+                self._auto_job.start()
+
+    def _automatic_tick(self):
+        with self.lock:
+            self._auto_job = None
+            if not self._watch:
+                return
+            notify = self._watch
+            changed = self.automatic()
+        if changed:
+            notify()
+
+    def automatic(self, day=None):
+        with self.lock:
+            today = day or datetime.now().date().isoformat()
+            try:
+                stamp = self.live.stat().st_mtime_ns
+                if stamp == self._observed:
+                    return False
+                if self.status.auto_day == today:
+                    self._observed = stamp
+                    return False
+                with connection(self.live, readonly=True) as db:
+                    settings = planner.Display.model_validate_json(
+                        db.execute("SELECT body FROM display").fetchone()[0]
+                    )
+                if not settings.autoBackup:
+                    self._observed = stamp
+                    return False
+                name = self.backup("auto")
+                self._observed = stamp
+                self.status.auto_day = today
+                self.status.save()
+                # Only known automatic files are eligible, after the new one verified.
+                old = [n for n in self.list_backups() if n != name and n.endswith("-auto.popbak")]
+                for stale in old[settings.autoKeep - 1 :]:
+                    self.archive_path(stale).unlink()
+            except Exception as exc:
+                self.status.failure = archive.error_code(exc)
+                self.status.save()
+                log_failure(self.root, "automatic", exc)
+            return True
+
     def list_backups(self):
+        folder = archive.directory(self.root, "backups")
         return sorted(
             (
                 p.name
-                for p in self.backups.glob("*.popbak")
-                if p.is_file()
-                and not p.is_symlink()
-                and re.fullmatch(
-                    r"\d{8}-\d{6}-[a-f0-9]{8}-(manual|migration|restore)\.popbak", p.name
-                )
+                for p in folder.glob("*.popbak")
+                if archive.PATTERN.fullmatch(p.name) and p.is_file() and not p.is_symlink()
             ),
-            key=lambda name: (self.backups / name).stat().st_mtime_ns,
+            key=lambda name: (folder / name).stat().st_mtime_ns,
             reverse=True,
+        )
+
+    def archive_path(self, name):
+        folder = archive.directory(self.root, "backups")
+        if not archive.PATTERN.fullmatch(name):
+            raise InvalidData()
+        path = folder / name
+        if path.is_symlink() or path.resolve().parent != folder or not path.is_file():
+            raise InvalidData()
+        return path
+
+    def inventory(self):
+        try:
+            names = self.list_backups()
+            sizes = {n: (self.backups / n).stat().st_size for n in names}
+            error = self.status.failure
+        except (OSError, InvalidData) as exc:
+            names, sizes, error = [], {}, archive.error_code(exc)
+        return dict(
+            backups=names,
+            backupInfo=dict(
+                sizes=sizes,
+                dbSize=self.live.stat().st_size,
+                last=self.status.last,
+                failure=error,
+                autoDay=self.status.auto_day,
+                schema=SCHEMA,
+            ),
         )
 
     def state(self):
@@ -276,7 +389,7 @@ class Store:
                 **self.clock.snapshot(db),
                 epoch=self.epoch,
                 warning=self.warning,
-                backups=self.list_backups(),
+                **self.inventory(),
                 memo=dict(db.execute("SELECT * FROM memo").fetchone()),
                 prefs=dict(db.execute("SELECT * FROM preferences").fetchone()),
                 timer=dict(db.execute("SELECT * FROM checkpoint").fetchone()),
@@ -453,23 +566,66 @@ class Store:
                 db.execute("UPDATE checkpoint SET phase='review'")
 
     def backup(self, kind="manual"):
-        name = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:8] + f"-{kind}.popbak"
-        with self.lock, tempfile.TemporaryDirectory(dir=self.root) as folder:
-            copy = Path(folder) / "snapshot"
-            archive = Path(folder) / "temp.popbak"
-            snapshot(self.live, copy)
-            with copy.open("rb") as data, archive.open("xb") as out:
-                out.write(MAGIC)
-                out.write(hashlib.file_digest(data, "sha256").digest())
-                data.seek(0)
-                shutil.copyfileobj(data, out)
-                out.flush()
-                os.fsync(out.fileno())
-            unpack(archive, Path(folder) / "verify")
-            os.replace(archive, self.backups / name)
-        return name
+        with self.lock:
+            try:
+                if kind not in ("manual", "restore", "migration", "auto"):
+                    raise InvalidData()
+                dest = archive.directory(self.root, "backups", create=True)
+                name = archive.filename(kind)
+                archive.reserve(self.root, 3 * self.live.stat().st_size)
+                with tempfile.TemporaryDirectory(dir=self.root) as folder:
+                    copy = Path(folder) / "snapshot"
+                    target = Path(folder) / "temp.popbak"
+                    snapshot(self.live, copy)
+                    with connection(copy, readonly=True) as db:
+                        schema = db.execute("PRAGMA user_version").fetchone()[0]
+                    archive.pack(copy, target, schema)
+                    unpack(target, Path(folder) / "verify")
+                    target.rename(dest / name)
+                self.status.last = name
+                self.status.failure = ""
+                return name
+            except Exception as exc:
+                self.status.failure = archive.error_code(exc)
+                raise
+            finally:
+                self.status.save()
 
-    def restore(self, name: str, epoch: str, memo_rev: int, prefs_rev: int, serial: int):
+    def prepare(self, path, candidate):
+        archive.reserve(self.root, 2 * path.stat().st_size + 4 * self.live.stat().st_size)
+        info = unpack(path, candidate)
+        migrate_copy(candidate)
+        with connection(candidate, readonly=True) as db:
+            counts = {
+                r[0]: r[1]
+                for r in db.execute(
+                    "SELECT json_extract(body,'$.kind'),count(*) FROM item GROUP BY 1"
+                )
+            }
+            counts["focus"] = db.execute("SELECT count(*) FROM focus_record").fetchone()[0]
+            counts["reviews"] = db.execute("SELECT count(*) FROM reflection").fetchone()[0]
+            active = focus.load(db)[0].session is not None
+        return info | dict(size=path.stat().st_size, counts=counts, active=active)
+
+    def preflight(self, name="", incoming=None):
+        with self.lock, tempfile.TemporaryDirectory(dir=self.root) as folder:
+            path = incoming if incoming else self.archive_path(name)
+            info = self.prepare(path, Path(folder) / "check")
+            if incoming:
+                name = archive.filename("import")
+                incoming.rename(archive.directory(self.root, "backups", create=True) / name)
+            state = self.state()
+            return info | dict(
+                name=name,
+                epoch=self.epoch,
+                serial=state["serial"],
+                revision=state["memo"]["revision"],
+                prefs_rev=state["prefs"]["revision"],
+            )
+
+    def restore(
+        self, name: str, epoch: str, memo_rev: int, prefs_rev: int, serial: int, fingerprint=None
+    ):
         with self.lock, tempfile.TemporaryDirectory(dir=self.root) as folder:
             state = self.state()
             if state["focus"]["session"]:
@@ -481,11 +637,10 @@ class Store:
                 state["serial"],
             ):
                 raise Conflict()
-            if name not in self.list_backups():
-                raise InvalidData()
             candidate = Path(folder) / "restore"
-            unpack(self.backups / name, candidate)
-            migrate_copy(candidate)
+            info = self.prepare(self.archive_path(name), candidate)
+            if fingerprint is not None and info["fingerprint"] != fingerprint:
+                raise Conflict()
             with connection(candidate) as db, db:
                 db.execute("UPDATE checkpoint SET phase='review' WHERE phase='active'")
                 planner.restore_reminders(db)
@@ -493,7 +648,17 @@ class Store:
                 if self.clock.advance(db, resumed, self.clock.sample(), "백업 복원"):
                     focus.persist(db, resumed, rev + 1, "")
             verify(candidate)
-            self.backup("restore")
+            safe = self.backup("restore")
+            rollback = Path(folder) / "rollback"
+            unpack(self.archive_path(safe), rollback)
             promote(candidate, self.live)
+            try:
+                verify(self.live)
+                self.state()
+            except Exception:
+                promote(rollback, self.live)
+                verify(self.live)
+                raise
+            self.clock.reset(resumed.session, self.clock.sample())
             self.epoch = str(uuid4())
             self.expanded_day = None
