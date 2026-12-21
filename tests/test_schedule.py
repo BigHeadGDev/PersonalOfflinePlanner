@@ -93,7 +93,7 @@ class ScheduleTests(unittest.TestCase):
         path = self.store.root / "before"
         unpack(self.store.backups / backup, path)
         self.assertEqual(verify(path, allow_old=True), 3)
-        self.assertEqual(verify(self.store.live), 6)
+        self.assertEqual(verify(self.store.live), 7)
         self.assertEqual(self.store.state()["memo"]["body"], "가상 메모")
         self.assertEqual(self.store.state()["display"]["size"], 17)
         self.assertEqual(self.rows()[task.id]["revision"], 7)
@@ -142,7 +142,7 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(self.value(four.id).status, "done")
         self.assertEqual(self.value(first.id).start, self.d() + "T10:00")
         self.assertEqual(len([x for x in self.rows().values() if not x["value"]["deleted"]]), 11)
-        self.assertEqual(verify(self.store.live), 6)
+        self.assertEqual(verify(self.store.live), 7)
 
     def test_weekly_tasks(self):
         task = new(

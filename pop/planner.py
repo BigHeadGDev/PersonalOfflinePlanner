@@ -58,11 +58,42 @@ def minute(text):
     return value
 
 
+class NoteReference(Model):
+    kind: Literal["item", "study", "session"]
+    id: str
+
+    @model_validator(mode="after")
+    def valid(self):
+        if str(UUID(self.id)) != self.id:
+            raise ValueError()
+        return self
+
+
+class NoteInfo(Model):
+    tags: list[str] = Field(default_factory=list, max_length=50)
+    refs: list[NoteReference] = Field(default_factory=list, max_length=100)
+    sensitive: bool = False
+    excluded: bool = False
+
+    @model_validator(mode="after")
+    def valid(self):
+        if any(not t.strip() or t != t.strip() or len(t) > 48 or "\n" in t for t in self.tags):
+            raise ValueError()
+        if len(set(t.casefold() for t in self.tags)) != len(self.tags) or len(
+            set((r.kind, r.id) for r in self.refs)
+        ) != len(self.refs):
+            raise ValueError()
+        if self.sensitive:
+            self.excluded = True
+        return self
+
+
 class Item(Model):
+    note: NoteInfo | None = None
     studyId: str = ""
     id: str
     kind: Literal["task", "event", "note"]
-    title: str = Field(min_length=1, max_length=500)
+    title: str = Field(default="", max_length=500)
     body: str = Field(default="", max_length=100000)
     category: str = Field(default="", max_length=60)
     status: Literal["open", "done", "hold", "cancel", "archive"] = "open"
@@ -86,7 +117,9 @@ class Item(Model):
 
     @model_validator(mode="after")
     def valid(self):
-        if str(UUID(self.id)) != self.id or not self.title.strip():
+        if str(UUID(self.id)) != self.id or (
+            self.kind != "note" and (not self.title.strip() or self.note is not None)
+        ):
             raise ValueError("id or title")
         if (self.goal and not self.unit.strip()) or (
             (self.unit or self.goal) and self.kind != "task"
@@ -117,14 +150,16 @@ class Item(Model):
         elif self.end or self.fixed or self.allDay or self.location or self.url:
             raise ValueError("event fields")
         elif self.kind == "note":
-            if self.start or self.pin:
+            if self.start:
                 raise ValueError("note")
         elif self.start:
             if len(self.start) == 10:
                 date.fromisoformat(self.start)
             else:
                 minute(self.start)
-        if self.pin and not self.start or self.kind == "task" and self.link:
+        if (self.pin and not self.start and self.kind != "note") or (
+            self.kind == "task" and self.link
+        ):
             raise ValueError("pin/link")
         if self.remind is not None:
             if len(self.start) != 16:
@@ -198,6 +233,8 @@ def state(db):
                 revision=r["revision"],
                 alarm=r["alarm"],
                 due=r["due"],
+                request=r["request"],
+                created=r["created"],
                 updated=r["updated"],
             )
             for r in db.execute("SELECT * FROM item ORDER BY updated DESC,rowid DESC")

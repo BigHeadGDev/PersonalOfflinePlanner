@@ -10,7 +10,7 @@ from pathlib import Path
 import psutil
 
 from pop.config import BASE
-from pop import planner, schedule, focus
+from pop import planner, schedule, focus, study
 from pop.storage import Store, connection, initialize, upgrade, verify
 from tests.packaged import main_window, user, wt
 
@@ -30,10 +30,11 @@ def run():
             planner.install(sql)
             schedule.install(sql, "2026-12-20")
             focus.install(sql)
+            study.install(sql)
             sql.execute("UPDATE preferences SET close_action='exit'")
-            sql.execute("UPDATE memo SET body='Step 05 가상 메모',revision=4")
+            sql.execute("UPDATE memo SET body='Step 06 가상 메모',revision=4")
             old = dict(sql.execute("SELECT * FROM memo").fetchone())
-        assert verify(db.live, allow_old=True) == 5
+        assert verify(db.live, allow_old=True) == 6
         sandbox = root / "isolated"
         sandbox.mkdir()
         env = dict(os.environ, LOCALAPPDATA=str(sandbox), TEMP=folder, TMP=folder)
@@ -67,13 +68,15 @@ def run():
             assert proc.wait(16) in (None, 0)
             assert not psutil.wait_procs(children, timeout=8)[1]
             assert not db.marker.exists()
-            assert verify(db.live) == 6
+            assert verify(db.live) == 7
             assert db.state()["memo"] == old
+            (migrated,) = db.state()["items"]
+            assert migrated["value"]["id"] == old["id"] and migrated["value"]["body"] == old["body"]
             assert len(db.list_backups()) == 1 and db.list_backups()[0].endswith(
                 "-migration.popbak"
             )
             assert not (dev / "errors.log").exists()
-            print("Review.cmd opened .dev only, migrated v5, preserved memo, exited cleanly.")
+            print("Review.cmd opened .dev only, migrated v6, preserved memo, exited cleanly.")
         finally:
             if proc.is_running():
                 proc.terminate()

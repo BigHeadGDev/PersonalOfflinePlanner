@@ -14,10 +14,10 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import VERSION, schedule, focus, study
+from . import VERSION, schedule, focus, study, notes
 from datetime import date
 from .planner import Item, Display
-from .storage import Conflict, InvalidData, Store, log_failure
+from .storage import Conflict, InvalidData, Store, log_failure, connection
 
 
 class Versioned(BaseModel):
@@ -29,6 +29,17 @@ class Versioned(BaseModel):
 class Memo(Versioned):
     event: UUID
     body: str = Field(max_length=100000)
+
+
+class NoteTask(Versioned):
+    id: UUID
+    task: UUID
+    title: str = Field(min_length=1, max_length=500)
+
+
+class NoteLink(Versioned):
+    id: UUID
+    url: str = Field(max_length=2048)
 
 
 class Preferences(Versioned):
@@ -152,6 +163,29 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
             store.change(str(data.epoch), data.revision, prefs=(data.theme, data.close_action))
             return state()
 
+    @app.post("/api/note")
+    def save_note(data: Edit):
+        if data.item.kind != "note":
+            raise ValueError()
+        with store.lock:
+            store.plan(str(data.epoch), data.revision, item=data.item, request=str(data.request))
+            # Avoid retransmitting the entire library for each debounce.
+            with connection(store.live, readonly=True) as db:
+                row = db.execute("SELECT * FROM item WHERE id=?", (data.item.id,)).fetchone()
+                return dict(
+                    serial=db.execute("SELECT revision FROM display").fetchone()[0],
+                    entry=dict(
+                        value=data.item.model_dump(),
+                        created=row["created"],
+                        updated=row["updated"],
+                        request=row["request"],
+                        revision=row["revision"],
+                        alarm="off",
+                        due="",
+                    ),
+                    memo=dict(db.execute("SELECT * FROM memo").fetchone()),
+                )
+
     @app.post("/api/item")
     def edit(data: Edit):
         with store.lock:
@@ -192,6 +226,24 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
         with store.lock:
             store.plan(str(data.epoch), data.revision, display=data.display)
             return state()
+
+    @app.post("/api/note-task")
+    def note_task(data: NoteTask):
+        with store.lock:
+            store.note_task(
+                str(data.epoch), data.revision, str(data.id), str(data.task), data.title
+            )
+            return state()
+
+    @app.post("/api/note-link")
+    def note_link(data: NoteLink):
+        import webbrowser
+
+        with store.lock:
+            if str(data.epoch) != store.epoch:
+                raise Conflict()
+            notes.check_url(store.live, str(data.id), data.revision, data.url, Conflict)
+            return {"accepted": webbrowser.open(data.url)}
 
     @app.post("/api/link")
     def link(data: Edit):

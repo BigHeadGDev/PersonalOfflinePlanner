@@ -48,7 +48,9 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(self.store.state()["prefs"]["close_action"], "exit")
         self.save(self.item())
         self.store.restore(name, self.store.epoch, 9, 0, 1)
-        self.assertEqual(self.store.state()["items"], [])
+        (migrated,) = self.store.state()["items"]
+        self.assertEqual(migrated["value"]["id"], before["id"])
+        self.assertEqual(migrated["value"]["body"], before["body"])
         self.assertEqual(self.store.state()["memo"], before)
 
     def test_restore_rev_and_idempotency(self):
@@ -118,7 +120,7 @@ class PlannerTests(unittest.TestCase):
         self.save(task, 4)
         self.assertEqual(self.store.reminders(now), (1, None))
         self.assertEqual(len(self.store.state()["items"]), 3)
-        self.assertEqual(verify(self.store.live), 6)
+        self.assertEqual(verify(self.store.live), 7)
 
     def test_reschedule_cancel_validation(self):
         self.store.open()

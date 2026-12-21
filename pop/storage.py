@@ -15,10 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from . import VERSION, planner, schedule, focus, study
+from . import VERSION, planner, schedule, focus, study, notes
 
 APP_ID = 0x504F5001
-SCHEMA = 6
+SCHEMA = 7
 MAGIC = b"POP backup v1\n"
 NOTE_SQL = """CREATE TABLE memo (
     id TEXT PRIMARY KEY NOT NULL,
@@ -88,7 +88,7 @@ def verify(path: Path, *, allow_old=False):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
             raise InvalidData()
-        if version != SCHEMA and not (allow_old and version in (1, 2, 3, 4, 5)):
+        if version != SCHEMA and not (allow_old and version in (1, 2, 3, 4, 5, 6)):
             raise InvalidData()
         actual = dict(db.execute("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
         expected = {"memo": NOTE_SQL}
@@ -118,6 +118,8 @@ def verify(path: Path, *, allow_old=False):
                 focus.validate(db)
             if version >= 6:
                 study.validate(db)
+            if version >= 7:
+                notes.validate(db)
             UUID(db.execute("SELECT id FROM memo").fetchone()[0])
         except ValueError as exc:
             raise InvalidData() from exc
@@ -165,7 +167,9 @@ def migrate_copy(candidate: Path):
                 schedule.install(db, utc())
             if version < 5:
                 focus.install(db)
-            study.install(db)
+            if version < 6:
+                study.install(db)
+            notes.install(db)
     verify(candidate)
 
 
@@ -209,6 +213,7 @@ class Store:
                     schedule.install(db, utc())
                     focus.install(db)
                     study.install(db)
+                    notes.install(db)
                 verify(new)
                 promote(new, self.live)
         else:
@@ -279,6 +284,7 @@ class Store:
                                   revision=revision+1 WHERE id=?""",
                         (text, event, utc(), old["id"]),
                     )
+                    notes.sync_scratch(db, event, Conflict)
                 else:
                     changed = db.execute(
                         """UPDATE preferences SET theme=?,close_action=?,
@@ -313,6 +319,9 @@ class Store:
                 ).rowcount:
                     raise Conflict()
             else:
+                if item.kind == "note":
+                    notes.save(db, item, revision, request, utc(), Conflict)
+                    return
                 if item.studyId:
                     study.load(db).chain(item.studyId)
                 schedule.edit(
@@ -328,6 +337,13 @@ class Store:
                     unlock,
                     serial,
                 )
+
+    def note_task(self, epoch, revision, key, task_id, title):
+        with self.lock, connection(self.live) as db, db:
+            if epoch != self.epoch:
+                raise Conflict()
+            db.execute("BEGIN IMMEDIATE")
+            notes.make_task(db, key, revision, task_id, title, utc(), Conflict)
 
     def manage(self, epoch, revision, request, edit):
         with self.lock, connection(self.live) as db, db:
