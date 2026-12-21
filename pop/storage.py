@@ -15,10 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from . import VERSION, planner, schedule, focus, study, notes
+from . import VERSION, planner, schedule, focus, study, notes, review
 
 APP_ID = 0x504F5001
-SCHEMA = 7
+SCHEMA = 8
 MAGIC = b"POP backup v1\n"
 NOTE_SQL = """CREATE TABLE memo (
     id TEXT PRIMARY KEY NOT NULL,
@@ -88,7 +88,7 @@ def verify(path: Path, *, allow_old=False):
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if db.execute("PRAGMA application_id").fetchone()[0] != APP_ID:
             raise InvalidData()
-        if version != SCHEMA and not (allow_old and version in (1, 2, 3, 4, 5, 6)):
+        if version != SCHEMA and not (allow_old and version in (1, 2, 3, 4, 5, 6, 7)):
             raise InvalidData()
         actual = dict(db.execute("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL"))
         expected = {"memo": NOTE_SQL}
@@ -102,11 +102,15 @@ def verify(path: Path, *, allow_old=False):
             expected.update(focus.TABLES)
         if version >= 6:
             expected["study"] = study.SQL
+        if version >= 8:
+            expected["reflection"] = review.SQL
         if actual != expected or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise InvalidData()
         if db.execute("PRAGMA foreign_key_check").fetchone():
             raise InvalidData()
-        for name in expected.keys() - {"item", "focus_record"} - schedule.TABLES.keys():
+        for name in (
+            expected.keys() - {"item", "focus_record", "reflection"} - schedule.TABLES.keys()
+        ):
             if db.execute(f"SELECT count(*) FROM {name}").fetchone()[0] != 1:
                 raise InvalidData()
         try:
@@ -120,6 +124,8 @@ def verify(path: Path, *, allow_old=False):
                 study.validate(db)
             if version >= 7:
                 notes.validate(db)
+            if version >= 8:
+                review.snapshot(db)
             UUID(db.execute("SELECT id FROM memo").fetchone()[0])
         except ValueError as exc:
             raise InvalidData() from exc
@@ -169,7 +175,9 @@ def migrate_copy(candidate: Path):
                 focus.install(db)
             if version < 6:
                 study.install(db)
-            notes.install(db)
+            if version < 7:
+                notes.install(db)
+            review.install(db)
     verify(candidate)
 
 
@@ -214,6 +222,7 @@ class Store:
                     focus.install(db)
                     study.install(db)
                     notes.install(db)
+                    review.install(db)
                 verify(new)
                 promote(new, self.live)
         else:
@@ -258,6 +267,7 @@ class Store:
                 **planner.state(db),
                 **schedule.snapshot(db),
                 study=study.load(db).model_dump(),
+                reviews=review.snapshot(db),
                 **self.clock.snapshot(db),
                 epoch=self.epoch,
                 warning=self.warning,
@@ -344,6 +354,13 @@ class Store:
                 raise Conflict()
             db.execute("BEGIN IMMEDIATE")
             notes.make_task(db, key, revision, task_id, title, utc(), Conflict)
+
+    def reflect(self, epoch, revision, request, value):
+        with self.lock, connection(self.live) as db, db:
+            if epoch != self.epoch:
+                raise Conflict()
+            db.execute("BEGIN IMMEDIATE")
+            review.save(db, revision, request, value, Conflict)
 
     def manage(self, epoch, revision, request, edit):
         with self.lock, connection(self.live) as db, db:

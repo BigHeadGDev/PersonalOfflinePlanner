@@ -120,7 +120,7 @@ class PlannerTests(unittest.TestCase):
         self.save(task, 4)
         self.assertEqual(self.store.reminders(now), (1, None))
         self.assertEqual(len(self.store.state()["items"]), 3)
-        self.assertEqual(verify(self.store.live), 7)
+        self.assertEqual(verify(self.store.live), 8)
 
     def test_reschedule_cancel_validation(self):
         self.store.open()

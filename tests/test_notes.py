@@ -62,7 +62,7 @@ class NoteTests(unittest.TestCase):
         copy = self.db.root / "previous"
         unpack(self.db.backups / self.db.list_backups()[0], copy)
         self.assertEqual(verify(copy, allow_old=True), 6)
-        self.assertEqual(verify(self.db.live), 7)
+        self.assertEqual(verify(self.db.live), 8)
         with connection(self.db.live, readonly=True) as db:
             self.assertEqual(
                 db.execute("SELECT body FROM item WHERE id=?", (old.id,)).fetchone()[0], original
@@ -104,7 +104,7 @@ class NoteTests(unittest.TestCase):
         note.deleted = True
         self.save(note, 2)
         self.assertFalse(self.row(task)["value"]["deleted"])
-        self.assertEqual(verify(self.db.live), 7)
+        self.assertEqual(verify(self.db.live), 8)
 
     def test_backup_privacy(self):
         n = planner.Item(

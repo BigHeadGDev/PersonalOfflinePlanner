@@ -246,6 +246,6 @@ os._exit(19)"""
         dest = self.db.root / "before"
         unpack(self.db.backups / self.db.list_backups()[0], dest)
         self.assertEqual(verify(dest, allow_old=True), 4)
-        self.assertEqual(verify(self.db.live), 7)
+        self.assertEqual(verify(self.db.live), 8)
         self.assertEqual(self.db.state()["items"][0]["value"], first.model_dump())
         self.assertEqual(self.db.state()["history"][first.id][0]["start"], first.start)

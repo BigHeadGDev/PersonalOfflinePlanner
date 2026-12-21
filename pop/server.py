@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import VERSION, schedule, focus, study, notes
+from . import VERSION, schedule, focus, study, notes, review
 from datetime import date
 from .planner import Item, Display
 from .storage import Conflict, InvalidData, Store, log_failure, connection
@@ -45,6 +45,11 @@ class NoteLink(Versioned):
 class Preferences(Versioned):
     theme: Literal["light", "dark"]
     close_action: Literal["tray", "exit"]
+
+
+class Reflection(Versioned):
+    request: UUID
+    value: review.Reflection
 
 
 class Library(Versioned):
@@ -135,6 +140,12 @@ def make_app(store: Store, origin: str, token: str, ui: Path, profile: str, comm
         if not 0 <= volume <= 100:
             raise ValueError()
         return {"accepted": command("sound:" + str(volume))}
+
+    @app.post("/api/review")
+    def reflect(data: Reflection):
+        with store.lock:
+            store.reflect(str(data.epoch), data.revision, str(data.request), data.value)
+            return state()
 
     @app.post("/api/study")
     def manage(data: Library):

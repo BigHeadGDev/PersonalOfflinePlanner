@@ -43,7 +43,8 @@ class Segment(Model):
 
 
 class Batch(Model):
-    kind: Literal["push", "tomorrow", "park", "copy", "undo"]
+    kind: Literal["push", "tomorrow", "park", "copy", "undo", "close"]
+    defer: list[str] = Field(default_factory=list, max_length=500)
     ids: list[str] = Field(default_factory=list, max_length=500)
     minutes: int = Field(default=30, ge=1, le=10080)
     week: str = ""
@@ -129,7 +130,7 @@ def snapshot(db):
     for row in db.execute("SELECT * FROM movement ORDER BY seq"):
         history.setdefault(row["id"], []).append(dict(row))
     last = db.execute(
-        "SELECT id FROM batch WHERE undone=0 AND kind IN ('push','tomorrow','park') ORDER BY rowid DESC LIMIT 1"
+        "SELECT id FROM batch WHERE undone=0 AND kind IN ('push','tomorrow','park','close') ORDER BY rowid DESC LIMIT 1"
     ).fetchone()
     return dict(occurrences=membership, history=history, undo=last[0] if last else "")
 
@@ -378,19 +379,43 @@ def batch(db, cmd, serial, request, now, conflict, preview):
             targets.append((i, target))
     elif cmd.kind == "undo":
         row = db.execute(
-            "SELECT * FROM batch WHERE kind IN ('push','tomorrow','park') AND undone=0 ORDER BY rowid DESC LIMIT 1"
+            "SELECT * FROM batch WHERE kind IN ('push','tomorrow','park','close') AND undone=0 ORDER BY rowid DESC LIMIT 1"
         ).fetchone()
         if not row or row["id"] != cmd.undo:
             raise conflict()
         for record in Undo.model_validate_json(row["body"]).records:
             i, rev = load(db, record.item.id)
-            if rev != record.revision or not i or i.fixed or parent(i).status != "open":
+            if (
+                rev != record.revision
+                or not i
+                or i.fixed
+                or (i.kind == "event" and parent(i).status != "open")
+                or (
+                    i.kind == "task"
+                    and any(v.kind == "event" and v.link == i.id for v in items.values())
+                )
+            ):
                 raise conflict()
             targets.append((i, record.item))
             restore[i.id] = record.mode
     else:
-        for key in dict.fromkeys(cmd.ids):
+        deferred = set(cmd.defer)
+        if deferred and (cmd.kind != "close" or deferred.intersection(cmd.ids)):
+            raise InvalidPlan()
+        linked = {v.link for v in items.values() if v.kind == "event"}
+        for key in dict.fromkeys(cmd.ids + cmd.defer):
             i = items.get(key)
+            if cmd.kind == "close" and i and i.kind == "task":
+                # A task status change can also reset alarms on its children.
+                if not i.start or i.deleted or i.status != "open" or i.id in linked:
+                    raise InvalidPlan()
+                target = (
+                    i.model_copy(update={"status": "hold"})
+                    if key in deferred
+                    else shifted(i, timedelta(days=1))
+                )
+                targets.append((i, target))
+                continue
             if (
                 not eligible(i)
                 or i.fixed
@@ -399,23 +424,25 @@ def batch(db, cmd, serial, request, now, conflict, preview):
                 or i.status != "open"
             ):
                 raise InvalidPlan()
-            if cmd.kind == "park":
+            if cmd.kind == "park" or key in deferred:
                 target = i.model_copy(update={"parked": True})
             else:
                 delta = (
-                    timedelta(days=1) if cmd.kind == "tomorrow" else timedelta(minutes=cmd.minutes)
+                    timedelta(days=1)
+                    if cmd.kind in ("tomorrow", "close")
+                    else timedelta(minutes=cmd.minutes)
                 )
                 target = shifted(i, delta)
             targets.append((i, target))
     replacing = {target.id for _, target in targets}
     occupied = [i for i in items.values() if i.id not in replacing and eligible(i)]
-    occupied.extend(t for _, t in targets if not t.parked)
+    occupied.extend(t for _, t in targets if not t.parked and t.kind == "event")
     rows = []
     for old, t in targets:
         task = new_tasks.get(t.link) or parent(t)
         overlaps = (
             []
-            if t.parked or t.allDay
+            if t.kind == "task" or t.parked or t.allDay
             else [
                 parent(i).title
                 for i in occupied
@@ -428,7 +455,7 @@ def batch(db, cmd, serial, request, now, conflict, preview):
                 title=parent(old).title,
                 before=old.start,
                 end=old.end,
-                after=t.start if not t.parked else "",
+                after=t.start if not t.parked and t.status != "hold" else "",
                 finish=t.end,
                 overlaps=overlaps,
                 late=bool(not t.parked and t.link and limit and t.end > limit),
@@ -445,6 +472,7 @@ def batch(db, cmd, serial, request, now, conflict, preview):
             "push": "일괄 이동",
             "tomorrow": "다음 날로 이동",
             "park": "미배치",
+            "close": "마감 · 미배치" if t.parked else "마감 · 다음 날",
             "copy": "이전 주 복사",
             "undo": "이동 취소",
         }[cmd.kind]
@@ -461,7 +489,7 @@ def batch(db, cmd, serial, request, now, conflict, preview):
     if records:
         # Only the most recent batch is reversible. Its journal survives a restart.
         db.execute(
-            "UPDATE batch SET undone=1 WHERE undone=0 AND kind IN ('push','tomorrow','park')"
+            "UPDATE batch SET undone=1 WHERE undone=0 AND kind IN ('push','tomorrow','park','close')"
         )
     db.execute(
         "INSERT INTO batch(id,kind,body) VALUES(?,?,?)",

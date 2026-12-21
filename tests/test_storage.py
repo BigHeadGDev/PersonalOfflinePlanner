@@ -108,7 +108,7 @@ class StoreTests(unittest.TestCase):
         unpack(prior, self.root / "previous")
         self.assertEqual(verify(self.root / "previous", allow_old=True), 1)
         self.db.open()
-        self.assertEqual(verify(self.db.live), 7)
+        self.assertEqual(verify(self.db.live), 8)
         self.assertEqual(self.db.state()["memo"]["body"], "기존 버전")
         self.write("바꾼 내용")
         self.restore(prior.name)
@@ -196,7 +196,7 @@ class StoreTests(unittest.TestCase):
         for i, name in enumerate(names):
             copy = self.root / str(i)
             unpack(self.db.backups / name, copy)
-            self.assertEqual(verify(copy), 7)
+            self.assertEqual(verify(copy), 8)
             with connection(copy, readonly=True) as db:
                 text, rev = db.execute("SELECT body,revision FROM memo").fetchone()
                 self.assertTrue((rev == 0 and text == "") or (rev == int(text) + 1))

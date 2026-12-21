@@ -28,6 +28,8 @@ class Model(BaseModel):
 
 
 class Display(Model):
+    weekStart: int = Field(default=1, ge=0, le=6)
+    timeFormat: Literal["units", "clock"] = "units"
     studyHidden: bool = False
     system: bool = False
     collapsed: bool = False
